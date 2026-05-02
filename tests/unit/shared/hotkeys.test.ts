@@ -183,13 +183,20 @@ describe('Hotkey Types', () => {
             expect(HOTKEY_IDS).toContain('printToPdf');
         });
 
-        it('should have exactly 5 hotkey IDs', () => {
-            expect(HOTKEY_IDS).toHaveLength(5);
+        it('should have exactly 6 hotkey IDs', () => {
+            expect(HOTKEY_IDS).toHaveLength(6);
         });
 
         it('should include all expected hotkey IDs', () => {
             expect(HOTKEY_IDS).toEqual(
-                expect.arrayContaining(['quickChat', 'peekAndHide', 'alwaysOnTop', 'printToPdf', 'voiceChat'])
+                expect.arrayContaining([
+                    'quickChat',
+                    'peekAndHide',
+                    'alwaysOnTop',
+                    'printToPdf',
+                    'voiceChat',
+                    'sendSelection',
+                ])
             );
         });
 
@@ -232,6 +239,7 @@ describe('Hotkey Types', () => {
                 peekAndHide: true,
                 alwaysOnTop: true,
                 printToPdf: true,
+                sendSelection: true,
             };
             expect(settings.printToPdf).toBe(true);
         });
@@ -242,6 +250,7 @@ describe('Hotkey Types', () => {
                 peekAndHide: true,
                 alwaysOnTop: true,
                 printToPdf: false,
+                sendSelection: true,
             };
             expect(settings.printToPdf).toBe(false);
         });
@@ -253,6 +262,7 @@ describe('Hotkey Types', () => {
                 peekAndHide: false,
                 alwaysOnTop: false,
                 printToPdf: true,
+                sendSelection: true,
             };
             expect(Object.keys(settings)).toContain('printToPdf');
         });
@@ -280,6 +290,7 @@ describe('Hotkey Types', () => {
                 peekAndHide: { enabled: true, accelerator: 'CommandOrControl+Alt+E' },
                 alwaysOnTop: { enabled: true, accelerator: 'CommandOrControl+Shift+T' },
                 printToPdf: { enabled: true, accelerator: 'CommandOrControl+Alt+P' },
+                sendSelection: { enabled: true, accelerator: 'CommandOrControl+Shift+G' },
             };
             expect(settings.printToPdf.accelerator).toBe('CommandOrControl+Alt+P');
         });
@@ -290,6 +301,7 @@ describe('Hotkey Types', () => {
                 peekAndHide: { enabled: true, accelerator: DEFAULT_ACCELERATORS.peekAndHide },
                 alwaysOnTop: { enabled: true, accelerator: DEFAULT_ACCELERATORS.alwaysOnTop },
                 printToPdf: { enabled: true, accelerator: DEFAULT_ACCELERATORS.printToPdf },
+                sendSelection: { enabled: true, accelerator: 'CommandOrControl+Shift+G' },
             };
             expect(settings.printToPdf.accelerator).toBe('CommandOrControl+Shift+P');
         });
@@ -300,6 +312,7 @@ describe('Hotkey Types', () => {
                 peekAndHide: { enabled: true, accelerator: DEFAULT_ACCELERATORS.peekAndHide },
                 alwaysOnTop: { enabled: true, accelerator: DEFAULT_ACCELERATORS.alwaysOnTop },
                 printToPdf: { enabled: false, accelerator: DEFAULT_ACCELERATORS.printToPdf },
+                sendSelection: { enabled: true, accelerator: 'CommandOrControl+Shift+G' },
             };
             expect(settings.printToPdf.enabled).toBe(false);
             expect(settings.printToPdf.accelerator).toBe('CommandOrControl+Shift+P');
@@ -314,6 +327,7 @@ describe('Hotkey Types', () => {
                 voiceChat: true,
                 alwaysOnTop: true,
                 printToPdf: true,
+                sendSelection: true,
             };
             expect(settings.voiceChat).toBe(true);
         });
@@ -325,6 +339,7 @@ describe('Hotkey Types', () => {
                 voiceChat: false,
                 alwaysOnTop: true,
                 printToPdf: true,
+                sendSelection: true,
             };
             expect(settings.voiceChat).toBe(false);
         });
@@ -337,6 +352,7 @@ describe('Hotkey Types', () => {
                 voiceChat: true,
                 alwaysOnTop: false,
                 printToPdf: true,
+                sendSelection: true,
             };
             expect(Object.keys(settings)).toContain('voiceChat');
         });

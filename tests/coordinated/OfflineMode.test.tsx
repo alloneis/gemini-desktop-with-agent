@@ -78,6 +78,7 @@ const mockElectronAPI = {
         peekAndHide: true,
         quickChat: true,
         printToPdf: true,
+        sendSelection: true,
     }),
     setIndividualHotkey: vi.fn(),
     onIndividualHotkeysChanged: vi.fn().mockReturnValue(() => {}),
@@ -88,6 +89,7 @@ const mockElectronAPI = {
         peekAndHide: 'Ctrl+Shift+B',
         quickChat: 'Ctrl+Shift+X',
         printToPdf: 'Ctrl+Shift+P',
+        sendSelection: 'CommandOrControl+Shift+G',
     }),
     setHotkeyAccelerator: vi.fn(),
     onHotkeyAcceleratorsChanged: vi.fn().mockReturnValue(() => {}),
@@ -98,6 +100,7 @@ const mockElectronAPI = {
             peekAndHide: 'Ctrl+Shift+B',
             quickChat: 'Ctrl+Shift+X',
             printToPdf: 'Ctrl+Shift+P',
+            sendSelection: 'CommandOrControl+Shift+G',
         },
     }),
 

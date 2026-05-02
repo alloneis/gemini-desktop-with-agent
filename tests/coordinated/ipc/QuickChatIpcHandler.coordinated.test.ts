@@ -59,10 +59,9 @@ describe('QuickChatIpcHandler Coordinated Tests', () => {
     });
 
     describe('Full Submit Flow Orchestration (4.2.15)', () => {
-        it('should coordinate submit -> navigate -> ready -> inject flow', async () => {
+        it('should submit quick chat via injectQuickChatSubmit without gemini:navigate', async () => {
             const windowManager = new WindowManager(false);
 
-            // Create mock main window with webContents
             const mockGeminiFrame = {
                 name: 'placeholder',
                 url: 'https://gemini.google.com/app',
@@ -83,45 +82,63 @@ describe('QuickChatIpcHandler Coordinated Tests', () => {
             vi.spyOn(windowManager, 'hideQuickChat').mockImplementation(() => {});
             vi.spyOn(windowManager, 'focusMainWindow').mockImplementation(() => {});
 
-            // Initialize IpcManager
             const ipcManager = new IpcManager(windowManager, null, null, null, null, null, mockStore, mockLogger);
             ipcManager.setupIpcHandlers();
 
-            // Step 1: Submit quick chat text
             const submitListener = (ipcMain as any)._listeners.get('quick-chat:submit');
             expect(submitListener).toBeDefined();
 
             submitListener({}, 'Hello Gemini from Quick Chat');
 
-            // Verify Quick Chat was hidden and main window focused
             expect(windowManager.hideQuickChat).toHaveBeenCalled();
             expect(windowManager.focusMainWindow).toHaveBeenCalled();
 
-            // Verify navigate was sent to renderer
-            expect(mockMainWindow.webContents.send).toHaveBeenCalledWith(
-                'gemini:navigate',
-                expect.objectContaining({
-                    requestId: expect.any(String),
-                    targetTabId: expect.any(String),
-                    text: 'Hello Gemini from Quick Chat',
-                })
-            );
+            expect(mockMainWindow.webContents.send).not.toHaveBeenCalled();
 
-            const navigatePayload = mockMainWindow.webContents.send.mock.calls[0][1] as {
-                requestId: string;
-                targetTabId: string;
-                text: string;
+            await Promise.resolve();
+            await Promise.resolve();
+
+            expect(mockGeminiFrame.executeJavaScript).toHaveBeenCalled();
+        });
+
+        it('should inject directly when persisted active tab id is available', async () => {
+            const windowManager = new WindowManager(false);
+            const tabId = 'persisted-tab-id';
+            const mockGeminiFrame = {
+                name: getTabFrameName(tabId),
+                url: 'https://gemini.google.com/app',
+                executeJavaScript: vi.fn().mockResolvedValue({ success: true }),
             };
+            const mockMainWindow = {
+                isDestroyed: () => false,
+                webContents: {
+                    send: vi.fn(),
+                    mainFrame: {
+                        frames: [mockGeminiFrame],
+                    },
+                },
+                show: vi.fn(),
+                focus: vi.fn(),
+            };
+            vi.spyOn(windowManager, 'getMainWindow').mockReturnValue(mockMainWindow as any);
+            vi.spyOn(windowManager, 'getPersistedActiveTabId').mockReturnValue(tabId);
+            const injectSubmitSpy = vi.spyOn(windowManager, 'injectQuickChatSubmit');
+            vi.spyOn(windowManager, 'hideQuickChat').mockImplementation(() => {});
+            vi.spyOn(windowManager, 'focusMainWindow').mockImplementation(() => {});
 
-            mockGeminiFrame.name = getTabFrameName(navigatePayload.targetTabId);
+            const ipcManager = new IpcManager(windowManager, null, null, null, null, null, mockStore, mockLogger);
+            ipcManager.setupIpcHandlers();
 
-            // Step 2: Simulate gemini:ready signal (renderer signals iframe loaded)
-            const readyListener = (ipcMain as any)._listeners.get('gemini:ready');
-            expect(readyListener).toBeDefined();
+            const submitListener = (ipcMain as any)._listeners.get('quick-chat:submit');
+            submitListener({}, 'Hello persisted tab');
 
-            await readyListener({}, { requestId: navigatePayload.requestId, targetTabId: navigatePayload.targetTabId });
+            expect(mockMainWindow.webContents.send).not.toHaveBeenCalled();
+            expect(injectSubmitSpy).not.toHaveBeenCalled();
+            expect(mockLogger.log).toHaveBeenCalledWith('Quick Chat submit using persisted active tab:', tabId);
 
-            // Verify injection was executed
+            await Promise.resolve();
+            await Promise.resolve();
+
             expect(mockGeminiFrame.executeJavaScript).toHaveBeenCalled();
         });
 
@@ -146,7 +163,7 @@ describe('QuickChatIpcHandler Coordinated Tests', () => {
             expect(windowManager.hideQuickChat).toHaveBeenCalled();
         });
 
-        it('should gracefully handle missing main window in injection', async () => {
+        it('should gracefully handle missing main window during injectQuickChatSubmit', async () => {
             const windowManager = new WindowManager(false);
 
             const mockMainWindow = {
@@ -171,15 +188,11 @@ describe('QuickChatIpcHandler Coordinated Tests', () => {
             const submitListener = (ipcMain as any)._listeners.get('quick-chat:submit');
             submitListener({}, 'Test text');
 
-            const navigatePayload = mockMainWindow.webContents.send.mock.calls[0][1] as {
-                requestId: string;
-                targetTabId: string;
-            };
+            await Promise.resolve();
+            await Promise.resolve();
 
-            const readyListener = (ipcMain as any)._listeners.get('gemini:ready');
-            await readyListener({}, { requestId: navigatePayload.requestId, targetTabId: navigatePayload.targetTabId });
-
-            expect(mockLogger.error).toHaveBeenCalledWith('Cannot inject text: main window not found');
+            expect(mockMainWindow.webContents.send).not.toHaveBeenCalled();
+            expect(mockLogger.warn).toHaveBeenCalledWith('Cannot inject into Gemini: main window not found');
         });
     });
 });

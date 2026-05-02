@@ -27,6 +27,7 @@ import {
     LaunchAtStartupIpcHandler,
     ExportIpcHandler,
     TabStateIpcHandler,
+    AgentIpcHandler,
     IpcHandlerDependencies,
 } from './ipc/index';
 import SettingsStore from '../store';
@@ -37,6 +38,7 @@ import type UpdateManager from './updateManager';
 import type LlmManager from './llmManager';
 import type NotificationManager from './notificationManager';
 import type ExportManager from './exportManager';
+import type AgentManager from './agentManager';
 import type { ModelStatus } from './llmManager';
 import type { ThemePreference, Logger } from '../types';
 import { DEFAULT_ACCELERATORS } from '../../shared/types/hotkeys';
@@ -53,12 +55,14 @@ interface UserPreferences extends Record<string, unknown> {
     hotkeyQuickChat: boolean;
     hotkeyVoiceChat: boolean;
     hotkeyPrintToPdf: boolean;
+    hotkeySendSelection: boolean;
     // Hotkey accelerators
     acceleratorAlwaysOnTop: string;
     acceleratorPeekAndHide: string;
     acceleratorQuickChat: string;
     acceleratorVoiceChat: string;
     acceleratorPrintToPdf: string;
+    acceleratorSendSelection: string;
     // Auto-update settings
     autoUpdateEnabled: boolean;
     // Text prediction settings
@@ -73,6 +77,11 @@ interface UserPreferences extends Record<string, unknown> {
     // Launch at startup settings
     launchAtStartup: boolean;
     startMinimized: boolean;
+    // Agent settings
+    agentEnabled: boolean;
+    agentFullControl: boolean;
+    agentWorkspaceRoot: string;
+    agentDenyCommands: string[];
 }
 
 /**
@@ -109,7 +118,8 @@ export default class IpcManager {
         llmManager?: LlmManager | null,
         notificationManager?: NotificationManager | null,
         store?: SettingsStore<UserPreferences>,
-        logger?: Logger
+        logger?: Logger,
+        agentManager?: AgentManager | null
     ) {
         /* v8 ignore next 16 -- production fallback, tests always inject dependencies */
         const actualStore =
@@ -124,11 +134,13 @@ export default class IpcManager {
                     hotkeyQuickChat: true,
                     hotkeyVoiceChat: true,
                     hotkeyPrintToPdf: true,
+                    hotkeySendSelection: true,
                     acceleratorAlwaysOnTop: DEFAULT_ACCELERATORS.alwaysOnTop,
                     acceleratorPeekAndHide: DEFAULT_ACCELERATORS.peekAndHide,
                     acceleratorQuickChat: DEFAULT_ACCELERATORS.quickChat,
                     acceleratorVoiceChat: DEFAULT_ACCELERATORS.voiceChat,
                     acceleratorPrintToPdf: DEFAULT_ACCELERATORS.printToPdf,
+                    acceleratorSendSelection: DEFAULT_ACCELERATORS.sendSelection,
                     autoUpdateEnabled: true,
                     textPredictionEnabled: false,
                     textPredictionGpuEnabled: false,
@@ -138,6 +150,17 @@ export default class IpcManager {
                     responseNotificationsEnabled: true,
                     launchAtStartup: false,
                     startMinimized: false,
+                    agentEnabled: false,
+                    agentFullControl: false,
+                    agentWorkspaceRoot: '',
+                    agentDenyCommands: [
+                        '^\\s*rm\\s+-rf\\s+/\\s*$',
+                        '^\\s*:\\(\\)\\s*\\{\\s*:\\|:&\\s*\\}\\s*;\\s*:\\s*$',
+                        'mkfs',
+                        '^\\s*format\\s+',
+                        '^\\s*del\\s+/[fF]\\s+/[sS]\\s+/[qQ]\\s+[a-zA-Z]:\\\\',
+                        '^\\s*shutdown\\s+',
+                    ],
                 },
             });
         /* v8 ignore next -- production fallback, tests always inject logger */
@@ -154,6 +177,7 @@ export default class IpcManager {
             llmManager: llmManager || null,
             notificationManager: notificationManager || null,
             exportManager: exportManager || null,
+            agentManager: agentManager || null,
         };
         this.handlerDeps = handlerDeps;
 
@@ -193,6 +217,8 @@ export default class IpcManager {
             // Export handler
             new ExportIpcHandler(handlerDeps),
             this.tabStateHandler,
+            // Agent (tool-calling) handler
+            new AgentIpcHandler(handlerDeps),
         ];
 
         this.logger.log('Initialized');

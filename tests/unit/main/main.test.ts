@@ -138,6 +138,38 @@ vi.mock('../../../src/main/managers/hotkeyManager', () => {
         default: class HotkeyManager {
             registerShortcuts = vi.fn();
             unregisterAll = vi.fn();
+            setSendSelectionHandler = vi.fn();
+            constructor() {
+                return;
+            }
+        },
+    };
+});
+
+vi.mock('../../../src/main/managers/selectionService', () => {
+    return {
+        default: class SelectionService {
+            captureAndOpenPrompt = vi.fn();
+            constructor() {
+                return;
+            }
+        },
+    };
+});
+
+vi.mock('../../../src/main/managers/agentManager', () => {
+    return {
+        default: class AgentManager {
+            bindStore = vi.fn();
+            dispose = vi.fn();
+            on = vi.fn();
+            getSettings = vi.fn().mockReturnValue({
+                enabled: false,
+                fullControl: false,
+                workspaceRoot: '',
+                denyCommands: [],
+                effectiveWorkspaceRoot: '/tmp/workspace',
+            });
             constructor() {
                 return;
             }

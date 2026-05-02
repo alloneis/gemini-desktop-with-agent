@@ -21,6 +21,7 @@ const mockContextValue = {
         quickChat: true,
         voiceChat: true,
         printToPdf: true,
+        sendSelection: true,
     },
     accelerators: DEFAULT_ACCELERATORS,
     setEnabled: mockSetEnabled,

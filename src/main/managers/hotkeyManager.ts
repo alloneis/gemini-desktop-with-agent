@@ -134,6 +134,7 @@ export default class HotkeyManager {
         quickChat: true,
         voiceChat: true,
         printToPdf: true,
+        sendSelection: true,
     };
 
     /**
@@ -256,7 +257,43 @@ export default class HotkeyManager {
                     this.windowManager.emit('print-to-pdf-triggered');
                 },
             },
+            {
+                id: 'sendSelection',
+                action: () => {
+                    const accelerator = this._accelerators.sendSelection;
+                    logger.log(`Hotkey pressed: ${accelerator} (Send Selection)`);
+                    const handler = this._sendSelectionHandler;
+                    if (!handler) {
+                        logger.warn('Send Selection hotkey pressed but no handler registered');
+                        return;
+                    }
+                    try {
+                        const result = handler();
+                        if (result && typeof (result as Promise<void>).then === 'function') {
+                            (result as Promise<void>).catch((error) => {
+                                logger.error('Send Selection handler rejected:', error);
+                            });
+                        }
+                    } catch (error) {
+                        logger.error('Send Selection handler threw:', error);
+                    }
+                },
+            },
         ];
+    }
+
+    /**
+     * Optional handler invoked when the Send Selection hotkey fires.
+     * Wired up by main.ts once SelectionService is constructed.
+     */
+    private _sendSelectionHandler: (() => void | Promise<void>) | null = null;
+
+    /**
+     * Register the action that should run when the user triggers `sendSelection`.
+     * The handler may be sync or async; promise rejections are logged.
+     */
+    setSendSelectionHandler(handler: (() => void | Promise<void>) | null): void {
+        this._sendSelectionHandler = handler;
     }
 
     /**
@@ -316,6 +353,10 @@ export default class HotkeyManager {
             printToPdf: {
                 enabled: this._individualSettings.printToPdf,
                 accelerator: this._accelerators.printToPdf,
+            },
+            sendSelection: {
+                enabled: this._individualSettings.sendSelection,
+                accelerator: this._accelerators.sendSelection,
             },
         };
     }

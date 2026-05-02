@@ -7,12 +7,19 @@
 /**
  * Identifiers for individual hotkey features.
  */
-export type HotkeyId = 'alwaysOnTop' | 'peekAndHide' | 'quickChat' | 'printToPdf' | 'voiceChat';
+export type HotkeyId = 'alwaysOnTop' | 'peekAndHide' | 'quickChat' | 'printToPdf' | 'voiceChat' | 'sendSelection';
 
 /**
  * All valid hotkey IDs as an array for iteration and validation.
  */
-export const HOTKEY_IDS: HotkeyId[] = ['alwaysOnTop', 'peekAndHide', 'quickChat', 'printToPdf', 'voiceChat'];
+export const HOTKEY_IDS: HotkeyId[] = [
+    'alwaysOnTop',
+    'peekAndHide',
+    'quickChat',
+    'printToPdf',
+    'voiceChat',
+    'sendSelection',
+];
 
 /**
  * Scope of a hotkey determining its registration mechanism.
@@ -25,7 +32,7 @@ export type HotkeyScope = 'global' | 'application';
  * Hotkeys that work system-wide via Electron's globalShortcut API.
  * These work even when the application is not focused.
  */
-export const GLOBAL_HOTKEY_IDS: HotkeyId[] = ['quickChat', 'peekAndHide', 'voiceChat'];
+export const GLOBAL_HOTKEY_IDS: HotkeyId[] = ['quickChat', 'peekAndHide', 'voiceChat', 'sendSelection'];
 
 /**
  * Hotkeys that work only when the application window is focused.
@@ -40,6 +47,7 @@ export const HOTKEY_SCOPE_MAP: Record<HotkeyId, HotkeyScope> = {
     quickChat: 'global',
     peekAndHide: 'global',
     voiceChat: 'global',
+    sendSelection: 'global',
     alwaysOnTop: 'application',
     printToPdf: 'application',
 };
@@ -86,6 +94,8 @@ export interface IndividualHotkeySettings {
     voiceChat: boolean;
     /** Print to PDF hotkey enabled state */
     printToPdf: boolean;
+    /** Send Selection hotkey enabled state */
+    sendSelection: boolean;
 }
 
 /**
@@ -107,6 +117,7 @@ export interface HotkeySettings {
     quickChat: HotkeyConfig;
     voiceChat: HotkeyConfig;
     printToPdf: HotkeyConfig;
+    sendSelection: HotkeyConfig;
 }
 
 /**
@@ -130,6 +141,8 @@ export const DEFAULT_ACCELERATORS: HotkeyAccelerators = {
     voiceChat: 'CommandOrControl+Shift+M',
     // Ctrl+Shift+P = Print to PDF
     printToPdf: 'CommandOrControl+Shift+P',
+    // Ctrl+Shift+G = Capture system selection; focus main window, then Quick Chat prefill
+    sendSelection: 'CommandOrControl+Shift+G',
 };
 
 // ==========================================================================

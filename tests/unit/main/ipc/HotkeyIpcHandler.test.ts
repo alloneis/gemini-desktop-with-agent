@@ -224,6 +224,7 @@ describe('HotkeyIpcHandler', () => {
                 quickChat: true,
                 voiceChat: true,
                 printToPdf: false,
+                sendSelection: true,
             });
         });
 
@@ -239,6 +240,7 @@ describe('HotkeyIpcHandler', () => {
                 quickChat: true,
                 voiceChat: true,
                 printToPdf: true,
+                sendSelection: true,
             });
         });
 
@@ -256,6 +258,7 @@ describe('HotkeyIpcHandler', () => {
                 quickChat: true,
                 voiceChat: true,
                 printToPdf: true,
+                sendSelection: true,
             });
             expect(mockLogger.error).toHaveBeenCalled();
         });
@@ -353,6 +356,7 @@ describe('HotkeyIpcHandler', () => {
                 quickChat: 'Alt+Shift+Q',
                 voiceChat: 'CommandOrControl+Shift+M',
                 printToPdf: 'Alt+Shift+P',
+                sendSelection: 'CommandOrControl+Shift+G',
             });
         });
 
@@ -493,6 +497,7 @@ describe('HotkeyIpcHandler', () => {
                 quickChat: { enabled: true, accelerator: 'Ctrl+Space' },
                 voiceChat: { enabled: true, accelerator: 'CommandOrControl+Shift+M' },
                 printToPdf: { enabled: true, accelerator: 'Ctrl+Shift+P' },
+                sendSelection: { enabled: true, accelerator: 'CommandOrControl+Shift+G' },
             });
         });
 
@@ -510,6 +515,7 @@ describe('HotkeyIpcHandler', () => {
                 quickChat: { enabled: true, accelerator: DEFAULT_ACCELERATORS.quickChat },
                 voiceChat: { enabled: true, accelerator: DEFAULT_ACCELERATORS.voiceChat },
                 printToPdf: { enabled: true, accelerator: DEFAULT_ACCELERATORS.printToPdf },
+                sendSelection: { enabled: true, accelerator: 'CommandOrControl+Shift+G' },
             });
             expect(mockLogger.error).toHaveBeenCalled();
         });

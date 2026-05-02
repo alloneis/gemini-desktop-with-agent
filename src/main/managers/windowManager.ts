@@ -14,6 +14,7 @@ import { createLogger } from '../utils/logger';
 import { isGeminiDomain } from '../utils/constants';
 import SettingsStore from '../store';
 import { activateMicrophoneInFrame } from '../utils/micActivation';
+import { InjectionScriptBuilder, InjectionResult } from '../utils/injectionScript';
 import MainWindow from '../windows/mainWindow';
 import AuthWindow from '../windows/authWindow';
 import OptionsWindow from '../windows/optionsWindow';
@@ -128,6 +129,11 @@ export default class WindowManager extends EventEmitter {
         return this.mainWindow.getWindow();
     }
 
+    getPersistedActiveTabId(): string | null {
+        const id = this.tabStateStore.get('tabsState')?.activeTabId;
+        return typeof id === 'string' && id.trim().length > 0 ? id : null;
+    }
+
     /**
      * Get the MainWindow class instance (for event subscription).
      * @returns The MainWindow instance
@@ -217,6 +223,32 @@ export default class WindowManager extends EventEmitter {
     }
 
     /**
+     * Bring the main window forward (same early steps as voice chat), then open
+     * Quick Chat with the captured selection prefilled.
+     */
+    showQuickChatWithPrefill(text: string): void {
+        try {
+            if (!this.mainWindow.isValid()) {
+                this.createMainWindow({ startHidden: false });
+            }
+
+            if (this.isMainWindowVisible()) {
+                this.focusMainWindow();
+            } else {
+                this.restoreFromTray();
+            }
+        } catch (error) {
+            logger.error('Failed to focus main window before Quick Chat prefill:', error);
+        }
+
+        // Inject the captured selection into the active Gemini iframe as draft text
+        // (user can still type a prompt in the Quick Chat popup)
+        void this._injectIntoActiveGemini(text, false);
+
+        this.quickChatWindow.showWithPrefill(text);
+    }
+
+    /**
      * Get the Quick Chat window instance.
      * @returns The Quick Chat window or null
      */
@@ -231,6 +263,72 @@ export default class WindowManager extends EventEmitter {
         this.mainWindow.show();
         this.mainWindow.focus();
         logger.log('Main window focused');
+    }
+
+    /**
+     * Inject Quick Chat submit text into the **current active** Gemini tab and
+     * optionally press send. Does not open a new tab (avoids GEMINI_NAVIGATE).
+     */
+    async injectQuickChatSubmit(text: string): Promise<boolean> {
+        const isE2EMode = process.argv.includes('--e2e-disable-auto-submit');
+        return this._injectIntoActiveGemini(text, !isE2EMode);
+    }
+
+    /**
+     * Resolve the active Gemini iframe (matching voice chat / tab bar naming).
+     */
+    private _resolveActiveGeminiFrame(mainWindow: BrowserWindow): WebFrameMain | null {
+        const tabState = this.tabStateStore.get('tabsState');
+        const activeTabId = tabState?.activeTabId;
+        const targetFrameName = activeTabId ? getTabFrameName(activeTabId) : null;
+        const frames = mainWindow.webContents.mainFrame.frames;
+        const targetFrame = targetFrameName
+            ? frames.find((frame) => frame.name === targetFrameName)
+            : frames.find((frame) => isGeminiDomain(frame.url));
+
+        if (!targetFrame) {
+            logger.warn('Cannot inject into Gemini: no matching frame found');
+            return null;
+        }
+
+        if (!isGeminiDomain(targetFrame.url)) {
+            logger.warn('Cannot inject into Gemini: active frame is not Gemini domain');
+            return null;
+        }
+
+        return targetFrame as WebFrameMain;
+    }
+
+    /**
+     * Inject text into the active Gemini tab iframe.
+     * @param autoSubmit - When true, clicks send after filling the composer.
+     */
+    private async _injectIntoActiveGemini(text: string, autoSubmit: boolean): Promise<boolean> {
+        const mainWindow = this.getMainWindow();
+        if (!mainWindow) {
+            logger.warn('Cannot inject into Gemini: main window not found');
+            return false;
+        }
+
+        const targetFrame = this._resolveActiveGeminiFrame(mainWindow);
+        if (!targetFrame) {
+            return false;
+        }
+
+        const injectionScript = new InjectionScriptBuilder().withText(text).withAutoSubmit(autoSubmit).build();
+
+        try {
+            const result = (await targetFrame.executeJavaScript(injectionScript)) as InjectionResult;
+            if (result?.success) {
+                logger.log(autoSubmit ? 'Quick Chat text injected and submitted' : 'Text injected into Gemini (draft)');
+                return true;
+            }
+            logger.error('Gemini injection script returned failure:', result?.error);
+            return false;
+        } catch (error) {
+            logger.error('Failed to inject into Gemini iframe:', error);
+            return false;
+        }
     }
 
     async activateVoiceChat(): Promise<void> {

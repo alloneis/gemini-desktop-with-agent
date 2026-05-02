@@ -55,8 +55,11 @@ export interface MockWindowManager {
     showQuickChat: ReturnType<typeof vi.fn>;
     toggleQuickChat: ReturnType<typeof vi.fn>;
     activateVoiceChat: ReturnType<typeof vi.fn>;
+    showQuickChatWithPrefill: ReturnType<typeof vi.fn>;
+    injectQuickChatSubmit: ReturnType<typeof vi.fn>;
     focusMainWindow: ReturnType<typeof vi.fn>;
     getMainWindow: ReturnType<typeof vi.fn>;
+    getPersistedActiveTabId: ReturnType<typeof vi.fn>;
     getQuickChatWindow: ReturnType<typeof vi.fn>;
     restoreFromTray: ReturnType<typeof vi.fn>;
     hideToTray: ReturnType<typeof vi.fn>;
@@ -190,8 +193,11 @@ export function createMockWindowManager(overrides?: Partial<Omit<MockWindowManag
         showQuickChat: vi.fn(),
         toggleQuickChat: vi.fn(),
         activateVoiceChat: vi.fn(),
+        showQuickChatWithPrefill: vi.fn(),
+        injectQuickChatSubmit: vi.fn().mockResolvedValue(true),
         focusMainWindow: vi.fn(),
         getMainWindow: vi.fn().mockReturnValue(null),
+        getPersistedActiveTabId: vi.fn().mockReturnValue(null),
         getQuickChatWindow: vi.fn().mockReturnValue(null),
         restoreFromTray: vi.fn(),
         hideToTray: vi.fn(),
@@ -355,6 +361,7 @@ export function createMockHotkeyManager(overrides?: Partial<Omit<MockHotkeyManag
         peekAndHide: true,
         quickChat: true,
         printToPdf: true,
+        sendSelection: true,
     };
 
     const manager: MockHotkeyManager = {

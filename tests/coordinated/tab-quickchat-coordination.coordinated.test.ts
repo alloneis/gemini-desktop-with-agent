@@ -88,7 +88,6 @@ vi.mock('../../src/main/utils/logger');
 
 import IpcManager from '../../src/main/managers/ipcManager';
 import { IPC_CHANNELS } from '../../src/shared/constants/ipc-channels';
-import { getTabFrameName } from '../../src/shared/types/tabs';
 import { mockLogger } from '../../src/main/utils/__mocks__/logger';
 import { createMockStore, createMockWindowManager, type MockWindowManager } from '../helpers/mocks';
 
@@ -130,13 +129,11 @@ describe('Tab + Quick Chat coordination', () => {
         vi.restoreAllMocks();
     });
 
-    it('injects into target tab frame, not the first Gemini frame', async () => {
+    it('each Quick Chat submit calls injectQuickChatSubmit with latest text (no tab churn)', async () => {
         const mainWindow = {
             webContents: {
                 send: vi.fn(),
-                mainFrame: {
-                    frames: [] as Array<{ name: string; url: string; executeJavaScript: ReturnType<typeof vi.fn> }>,
-                },
+                mainFrame: { frames: [] },
             },
         };
 
@@ -144,73 +141,14 @@ describe('Tab + Quick Chat coordination', () => {
         vi.spyOn(windowManager, 'hideQuickChat').mockImplementation(() => undefined);
         vi.spyOn(windowManager, 'focusMainWindow').mockImplementation(() => undefined);
 
-        sendMessage(IPC_CHANNELS.QUICK_CHAT_SUBMIT, 'route this text');
-        const navigatePayload = mainWindow.webContents.send.mock.calls[0]?.[1] as {
-            requestId: string;
-            targetTabId: string;
-        };
+        sendMessage(IPC_CHANNELS.QUICK_CHAT_SUBMIT, 'first');
+        await Promise.resolve();
+        sendMessage(IPC_CHANNELS.QUICK_CHAT_SUBMIT, 'second');
+        await Promise.resolve();
 
-        const wrongFrame = {
-            name: getTabFrameName('other-tab'),
-            url: 'https://gemini.google.com/app',
-            executeJavaScript: vi.fn().mockResolvedValue({ success: true }),
-        };
-        const targetFrame = {
-            name: getTabFrameName(navigatePayload.targetTabId),
-            url: 'https://gemini.google.com/app',
-            executeJavaScript: vi.fn().mockResolvedValue({ success: true }),
-        };
-        mainWindow.webContents.mainFrame.frames = [wrongFrame, targetFrame];
-
-        await sendMessage(IPC_CHANNELS.GEMINI_READY, {
-            requestId: navigatePayload.requestId,
-            targetTabId: navigatePayload.targetTabId,
-        });
-
-        expect(wrongFrame.executeJavaScript).not.toHaveBeenCalled();
-        expect(targetFrame.executeJavaScript).toHaveBeenCalledTimes(1);
-    });
-
-    it('ignores out-of-order ready payload for stale request on the same tab', async () => {
-        const mainWindow = {
-            webContents: {
-                send: vi.fn(),
-                mainFrame: {
-                    frames: [] as Array<{ name: string; url: string; executeJavaScript: ReturnType<typeof vi.fn> }>,
-                },
-            },
-        };
-
-        vi.spyOn(windowManager, 'getMainWindow').mockReturnValue(mainWindow as never);
-        vi.spyOn(windowManager, 'hideQuickChat').mockImplementation(() => undefined);
-        vi.spyOn(windowManager, 'focusMainWindow').mockImplementation(() => undefined);
-
-        sendMessage(IPC_CHANNELS.QUICK_CHAT_SUBMIT, 'older');
-        const firstPayload = mainWindow.webContents.send.mock.calls[0]?.[1] as {
-            requestId: string;
-            targetTabId: string;
-        };
-
-        sendMessage(IPC_CHANNELS.QUICK_CHAT_SUBMIT, 'newer');
-        const secondPayload = mainWindow.webContents.send.mock.calls[1]?.[1] as {
-            requestId: string;
-            targetTabId: string;
-        };
-
-        const targetFrame = {
-            name: getTabFrameName(secondPayload.targetTabId),
-            url: 'https://gemini.google.com/app',
-            executeJavaScript: vi.fn().mockResolvedValue({ success: true }),
-        };
-        mainWindow.webContents.mainFrame.frames = [targetFrame];
-
-        await sendMessage(IPC_CHANNELS.GEMINI_READY, {
-            requestId: firstPayload.requestId,
-            targetTabId: secondPayload.targetTabId,
-        });
-
-        expect(mockLogger.warn).toHaveBeenCalledWith('Ignoring gemini:ready payload with mismatched targetTabId');
-        expect(targetFrame.executeJavaScript).not.toHaveBeenCalled();
+        expect(windowManager.injectQuickChatSubmit).toHaveBeenNthCalledWith(1, 'first');
+        expect(windowManager.injectQuickChatSubmit).toHaveBeenNthCalledWith(2, 'second');
+        expect(mainWindow.webContents.send).not.toHaveBeenCalled();
     });
 
     it('ignores stale ready payload with unknown request metadata', async () => {

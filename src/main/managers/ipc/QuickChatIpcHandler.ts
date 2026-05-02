@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-
 import { ipcMain } from 'electron';
 
 import { BaseIpcHandler } from './BaseIpcHandler';
@@ -79,36 +78,35 @@ export class QuickChatIpcHandler extends BaseIpcHandler {
             this.deps.windowManager.focusMainWindow();
 
             const mainWindow = this.deps.windowManager.getMainWindow();
-            if (!mainWindow) {
-                this.logger.error('Cannot navigate: main window not found');
-                return;
+            if (mainWindow) {
+                const activeTabId = this.deps.windowManager.getPersistedActiveTabId();
+                if (activeTabId) {
+                    this.logger.log('Quick Chat submit using persisted active tab:', activeTabId);
+                    const request: PendingQuickChatRequest = {
+                        requestId: randomUUID(),
+                        targetTabId: activeTabId,
+                        text,
+                        createdAt: Date.now(),
+                    };
+                    void this._injectTextIntoGeminiIframe(request);
+                    return;
+                }
             }
 
-            const requestId = randomUUID();
-            const targetTabId = randomUUID();
-
-            const request: PendingQuickChatRequest = {
-                requestId,
-                targetTabId,
-                text,
-                createdAt: Date.now(),
-            };
-
-            this.pendingRequests.set(requestId, request);
-            this.latestRequestByTab.set(targetTabId, requestId);
-
-            this.logger.log('Quick Chat navigation requested:', {
-                requestId,
-                targetTabId,
-                activeTabId: mainWindow.webContents.id,
-                windowId: mainWindow.id,
-            });
-
-            mainWindow.webContents.send(IPC_CHANNELS.GEMINI_NAVIGATE, {
-                requestId,
-                targetTabId,
-                text,
-            });
+            void this.deps.windowManager
+                .injectQuickChatSubmit(text)
+                .then((ok) => {
+                    if (ok) {
+                        this.logger.log('Quick Chat submitted into active Gemini tab');
+                    } else {
+                        this.logger.warn(
+                            'Quick Chat submit did not complete injection; check main window / Gemini tab'
+                        );
+                    }
+                })
+                .catch((error) => {
+                    this.handleError('injecting quick chat into active Gemini tab', error);
+                });
         } catch (error) {
             this.handleError('handling quick chat submit', error);
         }

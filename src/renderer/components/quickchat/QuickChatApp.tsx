@@ -25,6 +25,7 @@ const PREDICTION_DEBOUNCE_MS = 300;
  */
 function QuickChatApp(): React.ReactElement {
     const [inputValue, setInputValue] = useState('');
+    const [selection, setSelection] = useState<string | null>(null);
 
     // Text prediction state
     const [prediction, setPrediction] = useState<string | null>(null);
@@ -81,18 +82,46 @@ function QuickChatApp(): React.ReactElement {
         inputRef.current?.focus();
     }, []);
 
+    // Listen for selection prefill events (Send Selection global hotkey)
+    useEffect(() => {
+        const unsubscribe = window.electronAPI?.onQuickChatPrefill?.((text) => {
+            logger.log('Selection prefill received:', text.slice(0, 80));
+            setSelection(text);
+            inputRef.current?.focus();
+        });
+        return () => {
+            unsubscribe?.();
+        };
+    }, []);
+
     /**
      * Handle form submission.
      * Sends the prompt to main process and closes window.
+     *
+     * If a selection chip is present, the captured text is appended below the
+     * user's typed prompt, separated by a horizontal divider. If the user
+     * typed nothing, the selection is sent verbatim.
      */
     const handleSubmit = useCallback(() => {
         const trimmedValue = inputValue.trim();
-        if (trimmedValue) {
-            window.electronAPI?.submitQuickChat(trimmedValue);
+        const selectionText = selection?.trim();
+
+        let payload = '';
+        if (trimmedValue && selectionText) {
+            payload = `${trimmedValue}\n\n---\n${selectionText}`;
+        } else if (selectionText) {
+            payload = selectionText;
+        } else if (trimmedValue) {
+            payload = trimmedValue;
+        }
+
+        if (payload) {
+            window.electronAPI?.submitQuickChat(payload);
             setInputValue('');
             setPrediction(null);
+            setSelection(null);
         }
-    }, [inputValue]);
+    }, [inputValue, selection]);
 
     /**
      * Handle keyboard events.
@@ -105,10 +134,13 @@ function QuickChatApp(): React.ReactElement {
                 handleSubmit();
             } else if (event.key === 'Escape') {
                 event.preventDefault();
-                // If prediction is showing, dismiss it first; otherwise cancel Quick Chat
+                // Escape priority: prediction > selection chip > cancel Quick Chat
                 if (prediction) {
                     logger.log('Escape pressed, dismissing prediction');
                     setPrediction(null);
+                } else if (selection) {
+                    logger.log('Escape pressed, clearing selection chip');
+                    setSelection(null);
                 } else {
                     window.electronAPI?.cancelQuickChat();
                 }
@@ -120,7 +152,7 @@ function QuickChatApp(): React.ReactElement {
                 setPrediction(null);
             }
         },
-        [handleSubmit, prediction, inputValue]
+        [handleSubmit, prediction, inputValue, selection]
     );
 
     /**
@@ -177,8 +209,27 @@ function QuickChatApp(): React.ReactElement {
         [isPredictionEnabled, isModelReady]
     );
 
+    const selectionPreview = selection ? selection.replace(/\s+/g, ' ').trim().slice(0, 140) : '';
+
     return (
         <div className="quick-chat-container" data-testid={QUICK_CHAT_TEST_IDS.QUICK_CHAT_CONTAINER}>
+            {selection && (
+                <div className="quick-chat-selection-chip" data-testid="quick-chat-selection-chip">
+                    <span className="quick-chat-selection-chip-label">Selection</span>
+                    <span className="quick-chat-selection-chip-text" title={selection}>
+                        {selectionPreview}
+                        {selection.length > selectionPreview.length ? '\u2026' : ''}
+                    </span>
+                    <button
+                        type="button"
+                        className="quick-chat-selection-chip-clear"
+                        aria-label="Remove selection"
+                        onClick={() => setSelection(null)}
+                    >
+                        {'\u00d7'}
+                    </button>
+                </div>
+            )}
             <div className="quick-chat-input-wrapper">
                 <div className="quick-chat-icon" aria-hidden="true">
                     <SearchIcon />
@@ -198,7 +249,7 @@ function QuickChatApp(): React.ReactElement {
                     ref={inputRef}
                     type="text"
                     className="quick-chat-input"
-                    placeholder="Ask Gemini..."
+                    placeholder={selection ? 'Add a question (optional), Enter to send' : 'Ask Gemini...'}
                     value={inputValue}
                     onChange={handleInputChange}
                     onKeyDown={handleKeyDown}
@@ -214,7 +265,7 @@ function QuickChatApp(): React.ReactElement {
                     type="button"
                     className="quick-chat-submit"
                     onClick={handleSubmit}
-                    disabled={!inputValue.trim()}
+                    disabled={!inputValue.trim() && !selection}
                     data-testid={QUICK_CHAT_TEST_IDS.QUICK_CHAT_SUBMIT}
                     aria-label="Send message"
                 >

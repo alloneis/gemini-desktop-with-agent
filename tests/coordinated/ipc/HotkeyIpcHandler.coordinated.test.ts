@@ -115,6 +115,7 @@ describe('HotkeyIpcHandler Coordinated Tests', () => {
                 quickChat: false,
                 voiceChat: false,
                 printToPdf: true,
+                sendSelection: true,
             });
         });
 
@@ -137,6 +138,7 @@ describe('HotkeyIpcHandler Coordinated Tests', () => {
                 quickChat: DEFAULT_ACCELERATORS.quickChat,
                 voiceChat: 'Ctrl+Shift+M',
                 printToPdf: DEFAULT_ACCELERATORS.printToPdf,
+                sendSelection: DEFAULT_ACCELERATORS.sendSelection,
             });
         });
 
@@ -292,6 +294,7 @@ describe('HotkeyIpcHandler Coordinated Tests', () => {
                 quickChat: false,
                 voiceChat: false,
                 printToPdf: true,
+                sendSelection: true,
             });
 
             expect(mockHotkeyManager.updateAllAccelerators).toHaveBeenCalledWith(
@@ -336,6 +339,7 @@ describe('HotkeyIpcHandler Coordinated Tests', () => {
                 quickChat: { enabled: true, accelerator: 'Ctrl+Space' },
                 voiceChat: { enabled: false, accelerator: 'Ctrl+Shift+M' },
                 printToPdf: { enabled: false, accelerator: 'Ctrl+P' },
+                sendSelection: { enabled: true, accelerator: 'CommandOrControl+Shift+G' },
             });
         });
     });

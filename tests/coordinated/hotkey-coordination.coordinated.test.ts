@@ -222,6 +222,7 @@ describe('HotkeyManager ↔ SettingsStore ↔ IpcManager Integration', () => {
                 mockStore._data.hotkeyPeekAndHide = false;
                 mockStore._data.hotkeyQuickChat = false;
                 mockStore._data.hotkeyVoiceChat = false;
+                mockStore._data.hotkeySendSelection = false;
                 mockStore.get.mockImplementation((key: string) => mockStore._data[key]);
 
                 const restartedHotkeyManager = new HotkeyManager(windowManager, {
@@ -229,6 +230,7 @@ describe('HotkeyManager ↔ SettingsStore ↔ IpcManager Integration', () => {
                     peekAndHide: false,
                     quickChat: false,
                     voiceChat: false,
+                    sendSelection: false,
                 });
 
                 vi.clearAllMocks();

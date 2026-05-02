@@ -62,6 +62,11 @@ const HOTKEY_CONFIGS: HotkeyConfig[] = [
         label: 'Print to PDF',
         description: 'Save current conversation as PDF',
     },
+    {
+        id: 'sendSelection',
+        label: 'Send Selection',
+        description: 'Capture selected text from any app and send it to Gemini',
+    },
 ];
 
 // ============================================================================

@@ -6,10 +6,11 @@ import { createSubscription } from '../createSubscription';
 
 export const quickChatAPI: Pick<
     ElectronAPI,
-    'submitQuickChat' | 'hideQuickChat' | 'cancelQuickChat' | 'onQuickChatExecute'
+    'submitQuickChat' | 'hideQuickChat' | 'cancelQuickChat' | 'onQuickChatExecute' | 'onQuickChatPrefill'
 > = {
     submitQuickChat: (text) => ipcRenderer.send(IPC_CHANNELS.QUICK_CHAT_SUBMIT, text),
     hideQuickChat: () => ipcRenderer.send(IPC_CHANNELS.QUICK_CHAT_HIDE),
     cancelQuickChat: () => ipcRenderer.send(IPC_CHANNELS.QUICK_CHAT_CANCEL),
     onQuickChatExecute: createSubscription<string>(IPC_CHANNELS.QUICK_CHAT_EXECUTE),
+    onQuickChatPrefill: createSubscription<string>(IPC_CHANNELS.QUICK_CHAT_PREFILL),
 };

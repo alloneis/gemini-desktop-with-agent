@@ -147,7 +147,14 @@ export class HotkeyIpcHandler extends BaseIpcHandler {
             return this._getIndividualSettings();
         } catch (error) {
             this.logger.error('Error getting individual hotkeys state:', error);
-            return { alwaysOnTop: true, peekAndHide: true, quickChat: true, voiceChat: true, printToPdf: true };
+            return {
+                alwaysOnTop: true,
+                peekAndHide: true,
+                quickChat: true,
+                voiceChat: true,
+                printToPdf: true,
+                sendSelection: true,
+            };
         }
     }
 
@@ -274,6 +281,10 @@ export class HotkeyIpcHandler extends BaseIpcHandler {
                     enabled: enabled.printToPdf,
                     accelerator: accelerators.printToPdf,
                 },
+                sendSelection: {
+                    enabled: enabled.sendSelection,
+                    accelerator: accelerators.sendSelection,
+                },
             };
         } catch (error) {
             this.logger.error('Error getting full hotkey settings:', error);
@@ -283,6 +294,7 @@ export class HotkeyIpcHandler extends BaseIpcHandler {
                 quickChat: { enabled: true, accelerator: DEFAULT_ACCELERATORS.quickChat },
                 voiceChat: { enabled: true, accelerator: DEFAULT_ACCELERATORS.voiceChat },
                 printToPdf: { enabled: true, accelerator: DEFAULT_ACCELERATORS.printToPdf },
+                sendSelection: { enabled: true, accelerator: DEFAULT_ACCELERATORS.sendSelection },
             };
         }
     }
@@ -297,6 +309,7 @@ export class HotkeyIpcHandler extends BaseIpcHandler {
             quickChat: this.deps.store.get('hotkeyQuickChat') ?? true,
             voiceChat: this.deps.store.get('hotkeyVoiceChat') ?? true,
             printToPdf: this.deps.store.get('hotkeyPrintToPdf') ?? true,
+            sendSelection: this.deps.store.get('hotkeySendSelection') ?? true,
         };
     }
 
@@ -320,6 +333,9 @@ export class HotkeyIpcHandler extends BaseIpcHandler {
             case 'printToPdf':
                 this.deps.store.set('hotkeyPrintToPdf', enabled);
                 break;
+            case 'sendSelection':
+                this.deps.store.set('hotkeySendSelection', enabled);
+                break;
         }
     }
 
@@ -333,6 +349,7 @@ export class HotkeyIpcHandler extends BaseIpcHandler {
             quickChat: this.deps.store.get('acceleratorQuickChat') ?? DEFAULT_ACCELERATORS.quickChat,
             voiceChat: this.deps.store.get('acceleratorVoiceChat') ?? DEFAULT_ACCELERATORS.voiceChat,
             printToPdf: this.deps.store.get('acceleratorPrintToPdf') ?? DEFAULT_ACCELERATORS.printToPdf,
+            sendSelection: this.deps.store.get('acceleratorSendSelection') ?? DEFAULT_ACCELERATORS.sendSelection,
         };
     }
 
@@ -355,6 +372,9 @@ export class HotkeyIpcHandler extends BaseIpcHandler {
                 break;
             case 'printToPdf':
                 this.deps.store.set('acceleratorPrintToPdf', accelerator);
+                break;
+            case 'sendSelection':
+                this.deps.store.set('acceleratorSendSelection', accelerator);
                 break;
         }
     }

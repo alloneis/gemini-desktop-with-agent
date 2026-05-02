@@ -14,6 +14,7 @@ import { BrowserWindow, screen, type BrowserWindowConstructorOptions } from 'ele
 import BaseWindow from './baseWindow';
 import { QUICK_CHAT_WINDOW_CONFIG, QUICK_CHAT_WIDTH } from '../utils/constants';
 import { getPreloadPath } from '../utils/paths';
+import { IPC_CHANNELS } from '../../shared/constants/ipc-channels';
 
 /**
  * Quick Chat floating window.
@@ -113,6 +114,40 @@ export default class QuickChatWindow extends BaseWindow {
                 this.window.setPosition(x, y);
                 this.showWindow();
             }
+        }
+    }
+
+    /**
+     * Show the Quick Chat window with `text` prefilled in the input.
+     *
+     * Sends a prefill payload via IPC. If the window has not finished loading
+     * yet the prefill is queued and dispatched on `did-finish-load`.
+     */
+    showWithPrefill(text: string): void {
+        if (!text || text.length === 0) {
+            this.showAndFocus();
+            return;
+        }
+        const dispatch = (): void => {
+            if (this.window && !this.window.isDestroyed()) {
+                try {
+                    this.window.webContents.send(IPC_CHANNELS.QUICK_CHAT_PREFILL, text);
+                } catch (error) {
+                    this.logger.error('Failed to send Quick Chat prefill:', error);
+                }
+            }
+        };
+        if (!this.window) {
+            const created = this.create();
+            created.webContents.once('did-finish-load', dispatch);
+            return;
+        }
+        this.showAndFocus();
+        const win = this.window as BrowserWindow | null;
+        if (this._isReady) {
+            dispatch();
+        } else if (win) {
+            win.webContents.once('did-finish-load', dispatch);
         }
     }
 

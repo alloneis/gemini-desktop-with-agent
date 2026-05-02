@@ -35,7 +35,7 @@ export const IPC_CHANNELS = {
     QUICK_CHAT_HIDE: 'quick-chat:hide',
     QUICK_CHAT_CANCEL: 'quick-chat:cancel',
     QUICK_CHAT_EXECUTE: 'quick-chat:execute',
-
+    QUICK_CHAT_PREFILL: 'quick-chat:prefill',
     // Gemini Iframe Navigation (for Quick Chat integration)
     GEMINI_NAVIGATE: 'gemini:navigate',
     GEMINI_READY: 'gemini:ready',
@@ -118,6 +118,22 @@ export const IPC_CHANNELS = {
     // Platform Status
     PLATFORM_HOTKEY_STATUS_GET: 'platform:hotkey-status:get',
     PLATFORM_HOTKEY_STATUS_CHANGED: 'platform:hotkey-status:changed',
+
+    // Agent (tool-calling)
+    AGENT_GET_SETTINGS: 'agent:get-settings',
+    AGENT_SET_SETTINGS: 'agent:set-settings',
+    AGENT_SETTINGS_CHANGED: 'agent:settings-changed',
+    AGENT_EXECUTE_ENVELOPE: 'agent:execute-envelope',
+    AGENT_TOOL_RESULT: 'agent:tool-result',
+    AGENT_REQUEST_APPROVAL: 'agent:request-approval',
+    AGENT_APPROVAL_RESPONSE: 'agent:approval-response',
+    AGENT_LOCAL_CHAT_SEND: 'agent:local-chat:send',
+    AGENT_LOCAL_CHAT_TOKEN: 'agent:local-chat:token',
+    AGENT_LOCAL_CHAT_DONE: 'agent:local-chat:done',
+    AGENT_AUDIT_LOG_GET: 'agent:audit-log:get',
+    AGENT_AUDIT_LOG_REVEAL: 'agent:audit-log:reveal',
+    AGENT_PICK_WORKSPACE: 'agent:pick-workspace',
+    AGENT_INJECT_GEMINI_PROMPT: 'agent:inject-gemini-prompt',
 
     // Test-only: D-Bus activation signal tracking (Wayland integration tests)
     DBUS_ACTIVATION_SIGNAL_STATS_GET: 'test:dbus:activation-signal-stats:get',

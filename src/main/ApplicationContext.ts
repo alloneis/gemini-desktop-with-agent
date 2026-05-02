@@ -8,6 +8,8 @@ import type LlmManager from './managers/llmManager';
 import type NotificationManager from './managers/notificationManager';
 import type ExportManager from './managers/exportManager';
 import type MenuManager from './managers/menuManager';
+import type SelectionService from './managers/selectionService';
+import type AgentManager from './managers/agentManager';
 
 export interface CoreManagers {
     readonly windowManager: WindowManager;
@@ -18,6 +20,8 @@ export interface CoreManagers {
     readonly llmManager: LlmManager;
     readonly exportManager: ExportManager;
     readonly ipcManager: IpcManager;
+    readonly selectionService: SelectionService;
+    readonly agentManager: AgentManager;
 }
 
 export interface ReadyManagers {

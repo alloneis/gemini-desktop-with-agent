@@ -80,6 +80,16 @@ import NotificationManager, { type NotificationSettings } from './managers/notif
 import UpdateManager, { AutoUpdateSettings } from './managers/updateManager';
 import ExportManager from './managers/exportManager';
 import LlmManager from './managers/llmManager';
+import SelectionService from './managers/selectionService';
+import AgentManager from './managers/agentManager';
+import { buildAgentScanScript } from './utils/agentScanScript';
+import {
+    READ_AGENT_SCAN_RESULT_SCRIPT,
+    deepFindAgentScanJsonString,
+    fullyUnwrapAgentScanBridgeValue,
+    parseAgentScanResult,
+} from './utils/agentScanBridge';
+import { isGeminiDomain } from './utils/constants';
 import SettingsStore from './store';
 import type { ApplicationContext, E2EGlobals, ReadyManagers } from './ApplicationContext';
 
@@ -104,6 +114,9 @@ let appContext: ApplicationContext | null = null;
 
 /** Handler for response-complete events (stored for cleanup) */
 let responseCompleteHandler: (() => void) | null = null;
+
+/** Handler that scans Gemini iframe for tool-call blocks after each turn. */
+let agentScanHandler: (() => void) | null = null;
 
 /**
  * Initialize all application managers.
@@ -177,9 +190,30 @@ function initializeManagers(): void {
     const exportManager = new ExportManager();
     logger.debug('initializeManagers() - ExportManager created');
 
+    logger.debug('initializeManagers() - creating SelectionService');
+    const selectionService = new SelectionService({ windowManager });
+    hotkeyManager.setSendSelectionHandler(() => selectionService.captureAndOpenPrompt());
+    logger.debug('initializeManagers() - SelectionService created');
+
+    logger.debug('initializeManagers() - creating AgentManager');
+    const agentManager = new AgentManager({ windowManager, llmManager });
+    logger.debug('initializeManagers() - AgentManager created');
+
     logger.debug('initializeManagers() - creating IpcManager');
-    const ipcManager = new IpcManager(windowManager, hotkeyManager, updateManager, exportManager, llmManager, null);
+    const ipcManager = new IpcManager(
+        windowManager,
+        hotkeyManager,
+        updateManager,
+        exportManager,
+        llmManager,
+        null,
+        undefined,
+        undefined,
+        agentManager
+    );
     logger.debug('initializeManagers() - IpcManager created');
+
+    agentManager.bindStore(ipcManager.store);
 
     appContext = {
         windowManager,
@@ -190,6 +224,8 @@ function initializeManagers(): void {
         llmManager,
         exportManager,
         ipcManager,
+        selectionService,
+        agentManager,
         menuManager: null,
         notificationManager: null,
     };
@@ -230,6 +266,9 @@ function cleanupAllManagers(): void {
         // Dispose LLM manager to free model resources
         context.llmManager.dispose();
 
+        // Dispose AgentManager (closes audit log, cancels in-flight ops)
+        context.agentManager.dispose();
+
         // Dispose IPC handlers to remove all listeners
         context.ipcManager.dispose();
 
@@ -238,6 +277,10 @@ function cleanupAllManagers(): void {
         if (mainWindowInstance && responseCompleteHandler) {
             mainWindowInstance.off('response-complete', responseCompleteHandler);
             responseCompleteHandler = null;
+        }
+        if (mainWindowInstance && agentScanHandler) {
+            mainWindowInstance.off('response-complete', agentScanHandler);
+            agentScanHandler = null;
         }
 
         // Clean up NotificationManager event listeners
@@ -409,6 +452,122 @@ if (!gotTheLock) {
 
             // Inject NotificationManager into IpcManager for response notification IPC handlers
             appContext.ipcManager.setNotificationManager(notificationManager);
+
+            // Subscribe AgentManager scanner to response-complete events.
+            // After every Gemini reply we scan for fenced tool-call blocks
+            // and hand them to AgentManager for approval + execution.
+            if (mainWindowInstance && appContext.agentManager) {
+                const scanScript = buildAgentScanScript();
+                let scanInFlight = false;
+                let agentScanQueued = false;
+                agentScanHandler = () => {
+                    void (async () => {
+                        if (scanInFlight) {
+                            agentScanQueued = true;
+                            logger.debug('Agent scan: response-complete while scan in flight; queued re-run');
+                            return;
+                        }
+                        if (!appContext) {
+                            logger.debug('Agent scan skipped: appContext is null');
+                            return;
+                        }
+                        const agent = appContext.agentManager;
+                        const settings = agent.getSettings();
+                        if (!settings.enabled) {
+                            logger.debug('Agent scan skipped: agentEnabled is false');
+                            return;
+                        }
+
+                        const window = appContext.windowManager.getMainWindow();
+                        if (!window) {
+                            logger.debug('Agent scan skipped: no main window');
+                            return;
+                        }
+                        const frame = window.webContents.mainFrame.frames.find((f) => isGeminiDomain(f.url));
+                        if (!frame) {
+                            logger.debug('Agent scan skipped: no Gemini frame found');
+                            return;
+                        }
+
+                        scanInFlight = true;
+                        try {
+                            let raw: unknown = await frame.executeJavaScript(scanScript);
+                            raw = await fullyUnwrapAgentScanBridgeValue(raw);
+                            let result = parseAgentScanResult(raw);
+                            if (!result) {
+                                const embedded = deepFindAgentScanJsonString(raw);
+                                if (embedded) result = parseAgentScanResult(embedded);
+                            }
+
+                            let fbRaw: unknown = undefined;
+                            if (!result) {
+                                fbRaw = await frame.executeJavaScript(READ_AGENT_SCAN_RESULT_SCRIPT);
+                                fbRaw = await fullyUnwrapAgentScanBridgeValue(fbRaw);
+                                const fbStr =
+                                    typeof fbRaw === 'string'
+                                        ? fbRaw.trim()
+                                        : (deepFindAgentScanJsonString(fbRaw) ?? '');
+                                result = parseAgentScanResult(fbStr);
+                                if (!result && fbRaw != null && typeof fbRaw === 'object') {
+                                    const fbEmbedded = deepFindAgentScanJsonString(fbRaw);
+                                    if (fbEmbedded) result = parseAgentScanResult(fbEmbedded);
+                                }
+                            }
+
+                            if (!result) {
+                                const matched = deepFindAgentScanJsonString(raw) ?? deepFindAgentScanJsonString(fbRaw);
+                                if (matched) {
+                                    logger.warn(
+                                        'Agent scan: bridge value was not a string; found embedded scan JSON but it failed strict parse. Preview:',
+                                        matched.length > 500 ? `${matched.slice(0, 500)}…` : matched
+                                    );
+                                } else {
+                                    logger.warn(
+                                        'Agent scan: could not parse iframe bridge value (Zone / IPC). No embedded AgentScanResult JSON in returned object.'
+                                    );
+                                }
+                                return;
+                            }
+                            logger.debug('Agent scan result:', result);
+
+                            if (!result?.ok) {
+                                const benign =
+                                    result?.reason === 'no_json_block' ||
+                                    result?.reason === 'no_json_block_after_timeout';
+                                if (result?.reason && !benign) {
+                                    logger.warn('Agent scan returned non-fatal failure:', result);
+                                } else {
+                                    logger.debug('Agent scan: no JSON block found within observer window');
+                                }
+                                return;
+                            }
+
+                            logger.log('Agent scan: extracted JSON envelope:', result.rawJson?.substring(0, 200));
+
+                            let parsed: unknown;
+                            try {
+                                parsed = JSON.parse(result.rawJson ?? '');
+                            } catch (parseError) {
+                                logger.warn('Agent scan: JSON did not parse; ignoring', parseError);
+                                return;
+                            }
+                            await agent.executeRawEnvelope(parsed, 'gemini');
+                        } catch (error) {
+                            logger.error('Agent scan failed; iframe DOM may have changed:', error);
+                        } finally {
+                            scanInFlight = false;
+                            if (agentScanQueued) {
+                                agentScanQueued = false;
+                                queueMicrotask(() => {
+                                    agentScanHandler?.();
+                                });
+                            }
+                        }
+                    })();
+                };
+                mainWindowInstance.on('response-complete', agentScanHandler);
+                logger.log('AgentManager subscribed to response-complete events');
+            }
         }
 
         // Create system tray icon (may fail on headless Linux environments)

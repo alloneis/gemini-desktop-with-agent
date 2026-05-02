@@ -9,6 +9,7 @@
  *   - SUID sandbox binary permission checks
  *   - shouldDisableSandbox decision logic
  */
+import path from 'node:path';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 
@@ -177,7 +178,9 @@ describe('sandboxDetector', () => {
 
             const { hasSuidSandboxPermissions } = await import('../../../src/main/utils/sandboxDetector');
             expect(hasSuidSandboxPermissions()).toBe(true);
-            expect(fs.statSync).toHaveBeenCalledWith('/usr/lib/electron/chrome-sandbox');
+            expect(fs.statSync).toHaveBeenCalledWith(
+                path.join(path.dirname('/usr/lib/electron/electron'), 'chrome-sandbox')
+            );
         });
 
         it('returns false when chrome-sandbox is not owned by root', async () => {

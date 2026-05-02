@@ -14,6 +14,25 @@ import { existsSync, readFileSync } from 'fs';
 // Types are imported for TypeScript but the actual module is loaded dynamically
 import type { Llama, LlamaModel, LlamaContext, LlamaCompletion } from 'node-llama-cpp';
 import { createLogger } from '../utils/logger';
+import { TOOL_CALL_FENCE } from '../../shared/constants/agentPrompt';
+
+/**
+ * Minimal structural shape we need from `LlamaChatSession`. We avoid a direct
+ * type import because some TypeScript configurations choke on the giant
+ * re-export line in node-llama-cpp's index.d.ts. The runtime class is still
+ * loaded via the dynamic `importNodeLlamaCpp()` helper below.
+ */
+interface LlamaChatSessionLike {
+    prompt(text: string, options?: { signal?: AbortSignal; onTextChunk?: (chunk: string) => void }): Promise<string>;
+}
+
+/**
+ * Shape of a chat turn passed to {@link LlmManager.agentChat}.
+ */
+export interface AgentChatTurn {
+    role: 'system' | 'user' | 'assistant';
+    content: string;
+}
 
 const logger = createLogger('[LlmManager]');
 
@@ -134,6 +153,13 @@ export default class LlmManager {
     private model: LlamaModel | null = null;
     private context: LlamaContext | null = null;
     private completion: LlamaCompletion | null = null;
+
+    /** Dedicated context sequence for agent chat (kept separate from completion). */
+    private agentContext: LlamaContext | null = null;
+    /** Cached agent chat session for incremental conversations. */
+    private agentSession: LlamaChatSessionLike | null = null;
+    /** Currently running agent chat abort controller (for cancellation). */
+    private agentAbort: AbortController | null = null;
 
     // Status change listeners
     private statusListeners: StatusChangeCallback[] = [];
@@ -540,6 +566,24 @@ export default class LlmManager {
     unloadModel(): void {
         logger.log('Unloading model');
 
+        if (this.agentAbort) {
+            try {
+                this.agentAbort.abort();
+            } catch {
+                /* ignore */
+            }
+            this.agentAbort = null;
+        }
+        this.agentSession = null;
+        if (this.agentContext) {
+            try {
+                this.agentContext.dispose();
+            } catch {
+                /* ignore */
+            }
+            this.agentContext = null;
+        }
+
         if (this.completion) {
             // Completion doesn't have dispose, just nullify
             this.completion = null;
@@ -662,6 +706,150 @@ export default class LlmManager {
         } finally {
             // Always clean up the timeout to prevent memory leaks
             clearTimeout(timeoutId);
+        }
+    }
+
+    /**
+     * Stream a tool-calling chat turn through the local LLM.
+     *
+     * The returned async iterable yields token chunks as they arrive. Output
+     * is constrained by a GBNF grammar that allows the model to emit either:
+     *   1. Free-form prose (final answer for the user), or
+     *   2. A fenced code block of the form
+     *
+     *      ```${TOOL_CALL_FENCE}
+     *      { "id": "...", "calls": [ { "type": "...", ... } ] }
+     *      ```
+     *
+     * That guarantee dramatically improves reliability for tiny models like
+     * Qwen3-0.6B which otherwise like to hallucinate trailing commentary.
+     *
+     * Use `cancelAgentChat()` to interrupt an in-progress generation.
+     */
+    async *agentChat(messages: readonly AgentChatTurn[]): AsyncIterable<string> {
+        if (!this.isModelLoaded() || !this.model || !this.llama) {
+            logger.warn('agentChat called but model not ready');
+            return;
+        }
+        if (!Array.isArray(messages) || messages.length === 0) {
+            return;
+        }
+
+        const llamaModule = (await importNodeLlamaCpp()) as unknown as {
+            LlamaChatSession: new (opts: { contextSequence: unknown; systemPrompt?: string }) => LlamaChatSessionLike;
+        };
+
+        if (!this.agentContext) {
+            this.agentContext = await this.model.createContext();
+        }
+        const sequence = this.agentContext.getSequence();
+
+        const systemMessage = messages.find((m) => m.role === 'system')?.content;
+        if (!this.agentSession) {
+            this.agentSession = new llamaModule.LlamaChatSession({
+                contextSequence: sequence,
+                systemPrompt: systemMessage ?? '',
+            });
+        }
+
+        // We intentionally do not constrain with a JSON grammar here: the
+        // model must be free to either emit prose (final answer) OR a fenced
+        // tool-call JSON block. The system prompt teaches the format and the
+        // renderer scans the output for the fence post-hoc.
+
+        const abort = new AbortController();
+        if (this.agentAbort) {
+            try {
+                this.agentAbort.abort();
+            } catch {
+                /* ignore */
+            }
+        }
+        this.agentAbort = abort;
+
+        const queue: string[] = [];
+        let done = false;
+        let waiter: ((value: void) => void) | null = null;
+
+        const userTurn = messages[messages.length - 1];
+        if (!userTurn || userTurn.role !== 'user') {
+            logger.warn('agentChat expects the last message to be a user turn');
+            return;
+        }
+
+        const promptPromise = this.agentSession
+            .prompt(userTurn.content, {
+                signal: abort.signal,
+                onTextChunk: (chunk) => {
+                    queue.push(chunk);
+                    if (waiter) {
+                        const w = waiter;
+                        waiter = null;
+                        w();
+                    }
+                },
+            })
+            .catch((error) => {
+                if (!abort.signal.aborted) {
+                    logger.error('agentChat prompt() failed:', error);
+                }
+                return '';
+            })
+            .finally(() => {
+                done = true;
+                if (waiter) {
+                    const w = waiter;
+                    waiter = null;
+                    w();
+                }
+            });
+
+        try {
+            while (!done || queue.length > 0) {
+                if (queue.length === 0) {
+                    await new Promise<void>((resolve) => {
+                        waiter = resolve;
+                    });
+                    continue;
+                }
+                const chunk = queue.shift();
+                if (chunk) yield chunk;
+            }
+        } finally {
+            await promptPromise.catch(() => undefined);
+            if (this.agentAbort === abort) {
+                this.agentAbort = null;
+            }
+        }
+
+        // Suppress unused warning: TOOL_CALL_FENCE is exposed for callers that
+        // want to validate against the same fence string.
+        void TOOL_CALL_FENCE;
+    }
+
+    /** Cancel any in-progress {@link agentChat} stream. */
+    cancelAgentChat(): void {
+        if (this.agentAbort) {
+            try {
+                this.agentAbort.abort();
+            } catch {
+                /* ignore */
+            }
+            this.agentAbort = null;
+        }
+    }
+
+    /** Reset the persistent agent chat session (clears conversation memory). */
+    resetAgentSession(): void {
+        this.cancelAgentChat();
+        this.agentSession = null;
+        if (this.agentContext) {
+            try {
+                this.agentContext.dispose();
+            } catch {
+                /* ignore */
+            }
+            this.agentContext = null;
         }
     }
 

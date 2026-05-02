@@ -15,3 +15,4 @@ export { OfflineOverlay } from './common/OfflineOverlay';
 export { Tab } from './tabs/Tab';
 export { TabBar } from './tabs/TabBar';
 export { TabPanel } from './tabs/TabPanel';
+export { ApprovalModal } from './agent/ApprovalModal';

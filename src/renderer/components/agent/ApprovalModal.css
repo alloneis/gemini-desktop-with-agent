@@ -1,0 +1,160 @@
+.agent-approval-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.55);
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    -webkit-app-region: no-drag;
+}
+
+.agent-approval-modal {
+    background: var(--surface-color, #1e1e1e);
+    color: var(--text-color, #e6e6e6);
+    border-radius: 12px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+    max-width: 720px;
+    width: 100%;
+    max-height: 80vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--border-color, #333);
+}
+
+.agent-approval-header {
+    padding: 14px 18px;
+    background: var(--surface-elevated, #2a2a2a);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-bottom: 1px solid var(--border-color, #333);
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+
+.agent-approval-source {
+    background: rgba(98, 0, 234, 0.2);
+    color: #b388ff;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-weight: 600;
+}
+
+.agent-approval-type {
+    background: rgba(0, 188, 212, 0.2);
+    color: #80deea;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-family: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
+}
+
+.agent-approval-body {
+    padding: 18px;
+    overflow-y: auto;
+}
+
+.agent-approval-body h4 {
+    margin: 0 0 12px;
+    font-size: 16px;
+}
+
+.agent-approval-pre {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--border-color, #333);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-family: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
+    font-size: 12.5px;
+    white-space: pre-wrap;
+    word-break: break-word;
+    margin: 0 0 10px;
+}
+
+.agent-approval-content {
+    max-height: 220px;
+    overflow-y: auto;
+}
+
+.agent-approval-danger {
+    border-color: #ff5252;
+    background: rgba(255, 82, 82, 0.08);
+}
+
+.agent-approval-danger-text {
+    color: #ff5252;
+}
+
+.agent-approval-warning {
+    color: #ffb74d;
+    font-size: 13px;
+    margin: 4px 0 0;
+}
+
+.agent-approval-meta {
+    color: var(--text-secondary, #aaa);
+    font-size: 12px;
+    margin: 0 0 8px;
+}
+
+.agent-approval-body dl {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 4px 12px;
+    font-size: 13px;
+    margin: 0;
+}
+
+.agent-approval-body dt {
+    color: var(--text-secondary, #aaa);
+}
+
+.agent-approval-body dd {
+    margin: 0;
+    word-break: break-word;
+}
+
+.agent-approval-footer {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    padding: 14px 18px;
+    border-top: 1px solid var(--border-color, #333);
+    background: var(--surface-elevated, #2a2a2a);
+}
+
+.agent-approval-footer button {
+    border: 0;
+    border-radius: 8px;
+    padding: 8px 16px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: filter 0.15s ease;
+}
+
+.agent-approval-footer button:hover {
+    filter: brightness(1.1);
+}
+
+.agent-approval-deny {
+    background: var(--surface-color, #1e1e1e);
+    color: var(--text-color, #e6e6e6);
+    border: 1px solid var(--border-color, #333) !important;
+}
+
+.agent-approval-approve {
+    background: #2962ff;
+    color: white;
+}
+
+.agent-approval-hint {
+    margin: 0;
+    padding: 6px 18px 12px;
+    font-size: 11px;
+    color: var(--text-secondary, #888);
+    text-align: right;
+}

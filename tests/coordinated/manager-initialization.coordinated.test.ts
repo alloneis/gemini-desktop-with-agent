@@ -98,6 +98,7 @@ describe('Manager Initialization Integration', () => {
                     quickChat: true,
                     voiceChat: true,
                     printToPdf: true,
+                    sendSelection: true,
                 });
             });
         });

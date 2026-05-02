@@ -13,6 +13,15 @@ import {
 import { IPC_CHANNELS } from '../../../src/shared/constants/ipc-channels';
 import { getTabFrameName } from '../../../src/shared/types/tabs';
 
+function seedQuickChatPending(
+    ipcManagerInstance: IpcManager,
+    params: { requestId: string; targetTabId: string; text: string }
+): void {
+    const handler = (ipcManagerInstance as any).quickChatHandler;
+    handler.pendingRequests.set(params.requestId, { ...params, createdAt: Date.now() });
+    handler.latestRequestByTab.set(params.targetTabId, params.requestId);
+}
+
 // Mock Electron
 const { mockIpcMain, mockNativeTheme, mockBrowserWindow, mockShell, mockApp } = vi.hoisted(() => {
     const mockIpcMain = {
@@ -318,6 +327,7 @@ describe('IpcManager', () => {
                 quickChat: true,
                 voiceChat: true,
                 printToPdf: true,
+                sendSelection: true,
             });
         });
         // ... (skipping repetitve parts for brevity, I'll rely on my knowledge of the file to construct the write)
@@ -535,8 +545,7 @@ describe('IpcManager', () => {
             ipcManager.setupIpcHandlers();
         });
 
-        // Option A Flow: quick-chat:submit sends gemini:navigate to renderer
-        it('handles quick-chat:submit by sending gemini:navigate', async () => {
+        it('handles quick-chat:submit via injectQuickChatSubmit (no gemini:navigate)', async () => {
             const handler = (ipcMain as any)._listeners.get('quick-chat:submit');
             const mockMainWindow = {
                 webContents: {
@@ -550,14 +559,8 @@ describe('IpcManager', () => {
 
             expect(mockWindowManager.hideQuickChat).toHaveBeenCalled();
             expect(mockWindowManager.focusMainWindow).toHaveBeenCalled();
-            expect(mockMainWindow.webContents.send).toHaveBeenCalledWith(
-                'gemini:navigate',
-                expect.objectContaining({
-                    requestId: expect.any(String),
-                    targetTabId: expect.any(String),
-                    text: 'test message',
-                })
-            );
+            expect(mockMainWindow.webContents.send).not.toHaveBeenCalled();
+            expect(mockWindowManager.injectQuickChatSubmit).toHaveBeenCalledWith('test message');
         });
 
         it('handles quick-chat:submit without main window', async () => {
@@ -566,26 +569,22 @@ describe('IpcManager', () => {
 
             await handler({}, 'test message');
 
-            expect(mockLogger.error).toHaveBeenCalledWith('Cannot navigate: main window not found');
+            expect(mockWindowManager.injectQuickChatSubmit).toHaveBeenCalledWith('test message');
+            expect(mockLogger.error).not.toHaveBeenCalledWith('Cannot navigate: main window not found');
         });
 
-        // Option A Flow: gemini:ready triggers injection into child frame
         it('handles gemini:ready by injecting into iframe', async () => {
-            const submitHandler = (ipcMain as any)._listeners.get('quick-chat:submit');
             const handler = (ipcMain as any)._listeners.get('gemini:ready');
+            const requestId = 'ipc-test-req';
+            const targetTabId = 'ipc-test-tab';
 
-            let navigatePayload: { requestId: string; targetTabId: string; text: string } | undefined;
             const mockMainWindow = {
                 webContents: {
-                    send: vi.fn(
-                        (_channel: string, payload: { requestId: string; targetTabId: string; text: string }) => {
-                            navigatePayload = payload;
-                        }
-                    ),
+                    send: vi.fn(),
                     mainFrame: {
                         frames: [
                             {
-                                name: 'placeholder',
+                                name: getTabFrameName(targetTabId),
                                 url: 'https://gemini.google.com/app',
                                 executeJavaScript: vi.fn().mockResolvedValue({ success: true }),
                             },
@@ -594,30 +593,22 @@ describe('IpcManager', () => {
                 },
             };
             mockWindowManager.getMainWindow.mockReturnValue(mockMainWindow);
+            seedQuickChatPending(ipcManager, { requestId, targetTabId, text: 'test message' });
 
-            await submitHandler({}, 'test message');
-            expect(navigatePayload).toBeDefined();
-
-            mockMainWindow.webContents.mainFrame.frames[0].name = getTabFrameName(navigatePayload!.targetTabId);
-
-            await handler({}, { requestId: navigatePayload!.requestId, targetTabId: navigatePayload!.targetTabId });
+            await handler({}, { requestId, targetTabId });
 
             expect(mockMainWindow.webContents.mainFrame.frames[0].executeJavaScript).toHaveBeenCalled();
             expect(mockLogger.log).toHaveBeenCalledWith('Text injected into Gemini successfully');
         });
 
         it('handles gemini:ready without Gemini iframe', async () => {
-            const submitHandler = (ipcMain as any)._listeners.get('quick-chat:submit');
             const handler = (ipcMain as any)._listeners.get('gemini:ready');
+            const requestId = 'ipc-test-req-2';
+            const targetTabId = 'ipc-test-tab-2';
 
-            let navigatePayload: { requestId: string; targetTabId: string; text: string } | undefined;
             const mockMainWindow = {
                 webContents: {
-                    send: vi.fn(
-                        (_channel: string, payload: { requestId: string; targetTabId: string; text: string }) => {
-                            navigatePayload = payload;
-                        }
-                    ),
+                    send: vi.fn(),
                     mainFrame: {
                         frames: [
                             {
@@ -630,31 +621,25 @@ describe('IpcManager', () => {
                 },
             };
             mockWindowManager.getMainWindow.mockReturnValue(mockMainWindow);
+            seedQuickChatPending(ipcManager, { requestId, targetTabId, text: 'test message' });
 
-            await submitHandler({}, 'test message');
-            expect(navigatePayload).toBeDefined();
-
-            await handler({}, { requestId: navigatePayload!.requestId, targetTabId: navigatePayload!.targetTabId });
+            await handler({}, { requestId, targetTabId });
 
             expect(mockLogger.error).toHaveBeenCalledWith('Cannot inject text: target tab frame not found');
         });
 
         it('handles gemini:ready injection failure', async () => {
-            const submitHandler = (ipcMain as any)._listeners.get('quick-chat:submit');
             const handler = (ipcMain as any)._listeners.get('gemini:ready');
+            const requestId = 'ipc-test-req-3';
+            const targetTabId = 'ipc-test-tab-3';
 
-            let navigatePayload: { requestId: string; targetTabId: string; text: string } | undefined;
             const mockMainWindow = {
                 webContents: {
-                    send: vi.fn(
-                        (_channel: string, payload: { requestId: string; targetTabId: string; text: string }) => {
-                            navigatePayload = payload;
-                        }
-                    ),
+                    send: vi.fn(),
                     mainFrame: {
                         frames: [
                             {
-                                name: 'placeholder',
+                                name: getTabFrameName(targetTabId),
                                 url: 'https://gemini.google.com/app',
                                 executeJavaScript: vi.fn().mockResolvedValue({
                                     success: false,
@@ -666,13 +651,9 @@ describe('IpcManager', () => {
                 },
             };
             mockWindowManager.getMainWindow.mockReturnValue(mockMainWindow);
+            seedQuickChatPending(ipcManager, { requestId, targetTabId, text: 'test message' });
 
-            await submitHandler({}, 'test message');
-            expect(navigatePayload).toBeDefined();
-
-            mockMainWindow.webContents.mainFrame.frames[0].name = getTabFrameName(navigatePayload!.targetTabId);
-
-            await handler({}, { requestId: navigatePayload!.requestId, targetTabId: navigatePayload!.targetTabId });
+            await handler({}, { requestId, targetTabId });
 
             expect(mockLogger.error).toHaveBeenCalledWith(
                 'Injection script returned failure:',
@@ -684,21 +665,17 @@ describe('IpcManager', () => {
         });
 
         it('handles gemini:ready executeJavaScript error', async () => {
-            const submitHandler = (ipcMain as any)._listeners.get('quick-chat:submit');
             const handler = (ipcMain as any)._listeners.get('gemini:ready');
+            const requestId = 'ipc-test-req-4';
+            const targetTabId = 'ipc-test-tab-4';
 
-            let navigatePayload: { requestId: string; targetTabId: string; text: string } | undefined;
             const mockMainWindow = {
                 webContents: {
-                    send: vi.fn(
-                        (_channel: string, payload: { requestId: string; targetTabId: string; text: string }) => {
-                            navigatePayload = payload;
-                        }
-                    ),
+                    send: vi.fn(),
                     mainFrame: {
                         frames: [
                             {
-                                name: 'placeholder',
+                                name: getTabFrameName(targetTabId),
                                 url: 'https://gemini.google.com/app',
                                 executeJavaScript: vi.fn().mockRejectedValue(new Error('Script error')),
                             },
@@ -707,13 +684,9 @@ describe('IpcManager', () => {
                 },
             };
             mockWindowManager.getMainWindow.mockReturnValue(mockMainWindow);
+            seedQuickChatPending(ipcManager, { requestId, targetTabId, text: 'test message' });
 
-            await submitHandler({}, 'test message');
-            expect(navigatePayload).toBeDefined();
-
-            mockMainWindow.webContents.mainFrame.frames[0].name = getTabFrameName(navigatePayload!.targetTabId);
-
-            await handler({}, { requestId: navigatePayload!.requestId, targetTabId: navigatePayload!.targetTabId });
+            await handler({}, { requestId, targetTabId });
 
             expect(mockLogger.error).toHaveBeenCalledWith('Failed to inject text into Gemini:', expect.any(Error));
         });
@@ -1201,6 +1174,7 @@ describe('IpcManager', () => {
                 quickChat: true,
                 voiceChat: true,
                 printToPdf: true,
+                sendSelection: true,
             });
             expect(mockLogger.error).toHaveBeenCalledWith('Error getting individual hotkeys state:', expect.any(Error));
         });
@@ -1381,17 +1355,13 @@ describe('IpcManager', () => {
         });
 
         it('uses frame-name targeting without touching unrelated frame URLs', async () => {
-            const submitHandler = (ipcMain as any)._listeners.get('quick-chat:submit');
             const handler = (ipcMain as any)._listeners.get('gemini:ready');
+            const requestId = 'ipc-frame-url-req';
+            const targetTabId = 'ipc-frame-url-tab';
 
-            let navigatePayload: { requestId: string; targetTabId: string; text: string } | undefined;
             const mockMainWindow = {
                 webContents: {
-                    send: vi.fn(
-                        (_channel: string, payload: { requestId: string; targetTabId: string; text: string }) => {
-                            navigatePayload = payload;
-                        }
-                    ),
+                    send: vi.fn(),
                     mainFrame: {
                         frames: [
                             {
@@ -1402,7 +1372,7 @@ describe('IpcManager', () => {
                                 executeJavaScript: vi.fn(),
                             },
                             {
-                                name: 'placeholder',
+                                name: getTabFrameName(targetTabId),
                                 url: 'https://gemini.google.com/app',
                                 executeJavaScript: vi.fn().mockResolvedValue({ success: true }),
                             },
@@ -1411,13 +1381,9 @@ describe('IpcManager', () => {
                 },
             };
             mockWindowManager.getMainWindow.mockReturnValue(mockMainWindow);
+            seedQuickChatPending(ipcManager, { requestId, targetTabId, text: 'test message' });
 
-            await submitHandler({}, 'test message');
-            expect(navigatePayload).toBeDefined();
-
-            mockMainWindow.webContents.mainFrame.frames[1].name = getTabFrameName(navigatePayload!.targetTabId);
-
-            await handler({}, { requestId: navigatePayload!.requestId, targetTabId: navigatePayload!.targetTabId });
+            await handler({}, { requestId, targetTabId });
 
             expect(mockMainWindow.webContents.mainFrame.frames[1].executeJavaScript).toHaveBeenCalled();
         });
@@ -1473,6 +1439,7 @@ describe('IpcManager', () => {
                     quickChat: 'CmdOrCtrl+Shift+Space',
                     voiceChat: 'CmdOrCtrl+Shift+M',
                     printToPdf: 'CmdOrCtrl+Shift+P',
+                    sendSelection: 'CommandOrControl+Shift+G',
                 }),
             };
             ipcManager = new IpcManager(
@@ -1505,6 +1472,7 @@ describe('IpcManager', () => {
                 quickChat: 'CmdOrCtrl+Shift+Space',
                 voiceChat: 'CmdOrCtrl+Shift+M',
                 printToPdf: 'CmdOrCtrl+Shift+P',
+                sendSelection: 'CommandOrControl+Shift+G',
             });
         });
 
@@ -1967,14 +1935,23 @@ describe('IpcManager', () => {
 
             const result = await handler();
 
-            expect(result).toEqual({
-                enabled: true,
-                gpuEnabled: false,
-                status: 'requires-restart',
-                requiresRestart: true,
-                restartReason:
-                    'Text prediction on Linux requires disabling the V8 memory sandbox. This is a security feature that conflicts with the local AI engine. The app needs to restart to apply this change.',
-            });
+            if (process.platform === 'linux') {
+                expect(result).toEqual({
+                    enabled: true,
+                    gpuEnabled: false,
+                    status: 'requires-restart',
+                    requiresRestart: true,
+                    restartReason:
+                        'Text prediction on Linux requires disabling the V8 memory sandbox. This is a security feature that conflicts with the local AI engine. The app needs to restart to apply this change.',
+                });
+            } else {
+                expect(result).toEqual({
+                    enabled: true,
+                    gpuEnabled: false,
+                    status: 'ready',
+                    downloadProgress: 100,
+                });
+            }
         });
 
         it('handles text-prediction:predict', async () => {

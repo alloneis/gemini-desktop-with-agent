@@ -116,6 +116,7 @@ describe('Wayland Hotkey Coordination', () => {
                 peekAndHide: true,
                 quickChat: true,
                 printToPdf: true,
+                sendSelection: true,
             };
             hotkeyManager = new HotkeyManager(windowManager, initialSettings);
 
@@ -139,6 +140,7 @@ describe('Wayland Hotkey Coordination', () => {
                 peekAndHide: true,
                 quickChat: true,
                 printToPdf: true,
+                sendSelection: true,
             });
 
             vi.clearAllMocks();
@@ -161,6 +163,7 @@ describe('Wayland Hotkey Coordination', () => {
                 peekAndHide: true,
                 quickChat: true,
                 printToPdf: true,
+                sendSelection: true,
             });
 
             vi.clearAllMocks();
@@ -183,6 +186,7 @@ describe('Wayland Hotkey Coordination', () => {
                 peekAndHide: true,
                 quickChat: true,
                 printToPdf: true,
+                sendSelection: true,
             };
             hotkeyManager = new HotkeyManager(windowManager, initialSettings);
 
@@ -207,6 +211,7 @@ describe('Wayland Hotkey Coordination', () => {
                 peekAndHide: true,
                 quickChat: true,
                 printToPdf: true,
+                sendSelection: true,
             });
 
             vi.clearAllMocks();
@@ -233,6 +238,7 @@ describe('Wayland Hotkey Coordination', () => {
                 peekAndHide: true,
                 quickChat: true,
                 printToPdf: true,
+                sendSelection: true,
             });
 
             vi.clearAllMocks();
@@ -269,6 +275,7 @@ describe('Wayland Hotkey Coordination', () => {
                 peekAndHide: true,
                 quickChat: true,
                 printToPdf: true,
+                sendSelection: true,
             });
 
             hotkeyManager.registerShortcuts();
@@ -295,6 +302,7 @@ describe('Wayland Hotkey Coordination', () => {
                 peekAndHide: true,
                 quickChat: true,
                 printToPdf: true,
+                sendSelection: true,
             });
 
             hotkeyManager.registerShortcuts();
@@ -317,6 +325,7 @@ describe('Wayland Hotkey Coordination', () => {
                 peekAndHide: true,
                 quickChat: true,
                 printToPdf: true,
+                sendSelection: true,
             });
 
             hotkeyManager.registerShortcuts();
@@ -341,6 +350,7 @@ describe('Wayland Hotkey Coordination', () => {
                 peekAndHide: true,
                 quickChat: true,
                 printToPdf: true,
+                sendSelection: true,
             });
 
             hotkeyManager.registerShortcuts();
@@ -362,6 +372,7 @@ describe('Wayland Hotkey Coordination', () => {
                 peekAndHide: true,
                 quickChat: true,
                 printToPdf: true,
+                sendSelection: true,
             });
 
             hotkeyManager.registerShortcuts();
@@ -384,6 +395,7 @@ describe('Wayland Hotkey Coordination', () => {
                 peekAndHide: true,
                 quickChat: true,
                 printToPdf: true,
+                sendSelection: true,
             });
 
             hotkeyManager.registerShortcuts();
@@ -404,6 +416,7 @@ describe('Wayland Hotkey Coordination', () => {
                 peekAndHide: true,
                 quickChat: true,
                 printToPdf: true,
+                sendSelection: true,
             });
 
             hotkeyManager.registerShortcuts();
@@ -425,6 +438,7 @@ describe('Wayland Hotkey Coordination', () => {
                 peekAndHide: true,
                 quickChat: true,
                 printToPdf: true,
+                sendSelection: true,
             });
 
             const status: PlatformHotkeyStatus = hotkeyManager.getPlatformHotkeyStatus();
@@ -454,6 +468,7 @@ describe('Wayland Hotkey Coordination', () => {
                 peekAndHide: true,
                 quickChat: true,
                 printToPdf: true,
+                sendSelection: true,
             });
 
             vi.clearAllMocks();
@@ -482,6 +497,7 @@ describe('Wayland Hotkey Coordination', () => {
                 peekAndHide: true,
                 quickChat: true,
                 printToPdf: true,
+                sendSelection: true,
             });
 
             hotkeyManager.registerShortcuts();
@@ -514,6 +530,7 @@ describe('Wayland Hotkey Coordination', () => {
                 peekAndHide: true,
                 quickChat: true,
                 printToPdf: true,
+                sendSelection: true,
             });
 
             hotkeyManager.registerShortcuts();
@@ -532,8 +549,8 @@ describe('Wayland Hotkey Coordination', () => {
             });
 
             const secondCallShortcuts = mockRegisterViaDBus.mock.calls[1][0] as Array<{ id: string }>;
-            expect(secondCallShortcuts).toHaveLength(2);
-            expect(secondCallShortcuts.map((s) => s?.id).sort()).toEqual(['quickChat', 'voiceChat']);
+            expect(secondCallShortcuts).toHaveLength(3);
+            expect(secondCallShortcuts.map((s) => s?.id).sort()).toEqual(['quickChat', 'sendSelection', 'voiceChat']);
         });
 
         it('P1-3: re-registration clears previous results and calls destroySession', async () => {
@@ -550,6 +567,7 @@ describe('Wayland Hotkey Coordination', () => {
                 peekAndHide: true,
                 quickChat: true,
                 printToPdf: true,
+                sendSelection: true,
             });
 
             hotkeyManager.registerShortcuts();
@@ -590,6 +608,7 @@ describe('Wayland Hotkey Coordination', () => {
                 peekAndHide: true,
                 quickChat: true,
                 printToPdf: true,
+                sendSelection: true,
             });
 
             hotkeyManager.registerShortcuts();
@@ -627,6 +646,7 @@ describe('Wayland Hotkey Coordination', () => {
                 peekAndHide: true,
                 quickChat: true,
                 printToPdf: true,
+                sendSelection: true,
             });
 
             hotkeyManager.registerShortcuts();
@@ -663,6 +683,7 @@ describe('Wayland Hotkey Coordination', () => {
                 peekAndHide: true,
                 quickChat: true,
                 printToPdf: true,
+                sendSelection: true,
             });
 
             hotkeyManager.registerShortcuts();
@@ -702,6 +723,7 @@ describe('Wayland Hotkey Coordination', () => {
                 peekAndHide: true,
                 quickChat: true,
                 printToPdf: true,
+                sendSelection: true,
             });
 
             hotkeyManager.registerShortcuts();

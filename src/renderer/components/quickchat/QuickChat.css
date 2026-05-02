@@ -196,3 +196,78 @@ body {
 .quick-chat-container {
     animation: quickchat-appear 0.15s ease-out;
 }
+
+/* Selection chip rendered above the input when a Send Selection capture is staged */
+.quick-chat-selection-chip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 8px 12px 0;
+    padding: 6px 10px;
+    background: rgba(138, 180, 248, 0.12);
+    border: 1px solid rgba(138, 180, 248, 0.35);
+    border-radius: 8px;
+    color: rgba(255, 255, 255, 0.85);
+    font-size: 13px;
+    line-height: 1.3;
+}
+
+[data-theme='light'] .quick-chat-selection-chip {
+    background: rgba(26, 115, 232, 0.08);
+    border-color: rgba(26, 115, 232, 0.35);
+    color: rgba(0, 0, 0, 0.78);
+}
+
+.quick-chat-selection-chip-label {
+    flex-shrink: 0;
+    text-transform: uppercase;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    color: rgba(138, 180, 248, 0.85);
+}
+
+[data-theme='light'] .quick-chat-selection-chip-label {
+    color: rgba(26, 115, 232, 0.95);
+}
+
+.quick-chat-selection-chip-text {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.quick-chat-selection-chip-clear {
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.55);
+    font-size: 16px;
+    line-height: 1;
+    border-radius: 4px;
+    cursor: pointer;
+    transition:
+        color 0.15s ease,
+        background 0.15s ease;
+}
+
+.quick-chat-selection-chip-clear:hover {
+    color: rgba(255, 255, 255, 0.95);
+    background: rgba(255, 255, 255, 0.1);
+}
+
+[data-theme='light'] .quick-chat-selection-chip-clear {
+    color: rgba(0, 0, 0, 0.5);
+}
+
+[data-theme='light'] .quick-chat-selection-chip-clear:hover {
+    color: rgba(0, 0, 0, 0.85);
+    background: rgba(0, 0, 0, 0.08);
+}

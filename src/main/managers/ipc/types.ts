@@ -11,6 +11,7 @@ import type UpdateManager from '../updateManager';
 import type LlmManager from '../llmManager';
 import type NotificationManager from '../notificationManager';
 import type ExportManager from '../exportManager';
+import type AgentManager from '../agentManager';
 import type { Logger } from '../../types';
 
 /**
@@ -26,12 +27,14 @@ export interface UserPreferences extends Record<string, unknown> {
     hotkeyQuickChat: boolean;
     hotkeyVoiceChat: boolean;
     hotkeyPrintToPdf: boolean;
+    hotkeySendSelection: boolean;
     // Hotkey accelerators
     acceleratorAlwaysOnTop: string;
     acceleratorPeekAndHide: string;
     acceleratorQuickChat: string;
     acceleratorVoiceChat: string;
     acceleratorPrintToPdf: string;
+    acceleratorSendSelection: string;
     // Auto-update settings
     autoUpdateEnabled: boolean;
     // Text prediction settings
@@ -46,6 +49,11 @@ export interface UserPreferences extends Record<string, unknown> {
     // Launch at startup settings
     launchAtStartup: boolean;
     startMinimized: boolean;
+    // Agent settings
+    agentEnabled: boolean;
+    agentFullControl: boolean;
+    agentWorkspaceRoot: string;
+    agentDenyCommands: string[];
 }
 
 /**
@@ -70,4 +78,6 @@ export interface IpcHandlerDependencies {
     notificationManager?: NotificationManager | null;
     /** Optional export manager for high-quality PDF/MD export */
     exportManager?: ExportManager | null;
+    /** Optional agent manager for tool-call execution */
+    agentManager?: AgentManager | null;
 }

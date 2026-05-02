@@ -17,6 +17,15 @@ import type { UpdateInfo, DownloadProgress } from './updates';
 import type { ToastPayload } from './toast';
 import type { TextPredictionSettings } from './text-prediction';
 import type { GeminiNavigatePayload, GeminiReadyPayload, TabsState, TabShortcutPayload } from './tabs';
+import type {
+    AgentApprovalRequest,
+    AgentApprovalResponse,
+    AgentAuditEntry,
+    AgentSettings,
+    ToolCallEnvelope,
+    ToolResultEnvelope,
+    AgentLocalChatMessage,
+} from './agent';
 
 /**
  * Electron API exposed to renderer process via contextBridge.
@@ -93,7 +102,12 @@ export interface ElectronAPI {
 
     /** Listen for quick chat execution. Returns unsubscribe function. */
     onQuickChatExecute: (callback: (text: string) => void) => () => void;
-
+    /**
+     * Listen for prefill events that arrive from the Send Selection global
+     * hotkey. Callback receives the captured selection text.
+     * Returns unsubscribe function.
+     */
+    onQuickChatPrefill: (callback: (text: string) => void) => () => void;
     // =========================================================================
     // Gemini Iframe Navigation API
     // Used by Quick Chat to navigate iframe without replacing React shell
@@ -424,4 +438,56 @@ export interface ElectronAPI {
      * Useful for test isolation between test cases.
      */
     clearDbusActivationSignalHistory: () => void;
+
+    // =========================================================================
+    // Agent (Tool-Calling) API
+    // =========================================================================
+
+    /** Read the current agent settings (workspace, full-control flag, etc.). */
+    getAgentSettings: () => Promise<AgentSettings | null>;
+
+    /** Persist a partial settings update; resolves to the new view. */
+    setAgentSettings: (partial: Partial<AgentSettings>) => Promise<AgentSettings | null>;
+
+    /** Listen for settings changes broadcast from the main process. */
+    onAgentSettingsChanged: (callback: (settings: AgentSettings) => void) => () => void;
+
+    /** Open a directory picker so the user can choose the workspace root. */
+    pickAgentWorkspace: () => Promise<string | null>;
+
+    /**
+     * Hand a parsed tool-call envelope (e.g. from the Gemini reply scanner)
+     * over to the AgentManager for validation, approval, and execution.
+     */
+    executeAgentEnvelope: (
+        envelope: ToolCallEnvelope,
+        source: 'gemini' | 'local'
+    ) => Promise<ToolResultEnvelope | null>;
+
+    /** Listen for approval requests; render the modal and call respond. */
+    onAgentApprovalRequest: (callback: (request: AgentApprovalRequest) => void) => () => void;
+
+    /** Reply to an approval request with the user's decision. */
+    respondAgentApproval: (response: AgentApprovalResponse) => void;
+
+    /** Read the most recent N audit log entries. */
+    getAgentAuditLog: (limit?: number) => Promise<AgentAuditEntry[]>;
+
+    /** Reveal the audit log JSONL file in the OS file explorer. */
+    revealAgentAuditLog: () => void;
+
+    /**
+     * Inject the configured agent system prompt into the active Gemini tab.
+     * Used by the "Start Agent Mode" titlebar button.
+     */
+    injectAgentSystemPrompt: (kind?: 'gemini' | 'local', custom?: string) => Promise<boolean>;
+
+    /** Send a chat turn to the local-LLM agent (streamed via tokens below). */
+    sendAgentLocalChat: (messages: AgentLocalChatMessage[]) => void;
+
+    /** Stream of tokens from the local-LLM agent for the active turn. */
+    onAgentLocalChatToken: (callback: (token: string) => void) => () => void;
+
+    /** Fired once when the local-LLM agent finishes a turn. */
+    onAgentLocalChatDone: (callback: (full: string) => void) => () => void;
 }

@@ -102,6 +102,7 @@ export function createMockElectronAPI(overrides: MockElectronAPIOverrides = {}):
             peekAndHide: true,
             voiceChat: true,
             printToPdf: true,
+            sendSelection: true,
         }),
         setIndividualHotkey: vi.fn(),
         onIndividualHotkeysChanged: vi.fn().mockReturnValue(defaultUnsubscribe),
@@ -115,6 +116,7 @@ export function createMockElectronAPI(overrides: MockElectronAPIOverrides = {}):
             voiceChat: 'CommandOrControl+Shift+M',
             alwaysOnTop: 'CommandOrControl+Alt+P',
             printToPdf: 'CommandOrControl+Shift+P',
+            sendSelection: 'CommandOrControl+Shift+G',
         }),
         getFullHotkeySettings: vi.fn().mockResolvedValue({
             alwaysOnTop: { enabled: true, accelerator: 'CommandOrControl+Alt+P' },
@@ -122,6 +124,7 @@ export function createMockElectronAPI(overrides: MockElectronAPIOverrides = {}):
             quickChat: { enabled: true, accelerator: 'CommandOrControl+Shift+Alt+Space' },
             voiceChat: { enabled: true, accelerator: 'CommandOrControl+Shift+M' },
             printToPdf: { enabled: true, accelerator: 'CommandOrControl+Shift+P' },
+            sendSelection: { enabled: true, accelerator: 'CommandOrControl+Shift+G' },
         }),
         setHotkeyAccelerator: vi.fn(),
         onHotkeyAcceleratorsChanged: vi.fn().mockReturnValue(defaultUnsubscribe),

@@ -14,6 +14,7 @@ const distElectronDir = path.join(__dirname, '../dist-electron');
 
 function updateRequireStatements(filePath) {
     let content = fs.readFileSync(filePath, 'utf8');
+    const fileDir = path.dirname(filePath);
 
     // Update require statements to use .cjs extension
     // Matches: require("./path") or require('./path')
@@ -21,6 +22,20 @@ function updateRequireStatements(filePath) {
         // Don't add extension if it already has one or if it's a node module
         if (!importPath.startsWith('.')) return match;
         if (importPath.endsWith('.cjs') || importPath.endsWith('.js')) return match;
+
+        // Resolve the import path relative to the current file's directory.
+        // If it points to a directory (barrel import), we must resolve to
+        // index.cjs instead of appending .cjs to the directory name.
+        const resolvedPath = path.resolve(fileDir, importPath);
+        try {
+            const stat = fs.statSync(resolvedPath);
+            if (stat.isDirectory()) {
+                return `require("${importPath}/index.cjs")`;
+            }
+        } catch {
+            // Path does not exist - fall through to file behavior
+        }
+
         return `require("${importPath}.cjs")`;
     });
 

@@ -192,6 +192,7 @@ describe('IPC Round-Trip Integration', () => {
                 quickChat: true,
                 voiceChat: true,
                 printToPdf: true,
+                sendSelection: true,
             });
         });
 

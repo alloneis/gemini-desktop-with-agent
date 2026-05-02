@@ -1,6 +1,7 @@
 import { contextBridge } from 'electron';
 
 import type { ElectronAPI } from '../shared/types';
+import { agentAPI } from './api/agent';
 import { alwaysOnTopAPI } from './api/alwaysOnTop';
 import { devTestingAPI } from './api/devTesting';
 import { exportAPI } from './api/export';
@@ -35,6 +36,7 @@ const electronAPI: ElectronAPI = {
     ...notificationsAPI,
     ...startupAPI,
     ...exportAPI,
+    ...agentAPI,
 };
 
 contextBridge.exposeInMainWorld('electronAPI', electronAPI);

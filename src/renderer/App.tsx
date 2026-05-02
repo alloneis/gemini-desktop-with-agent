@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { MainLayout, OfflineOverlay, GeminiErrorBoundary, TabBar, TabPanel } from './components';
+import { MainLayout, OfflineOverlay, GeminiErrorBoundary, TabBar, TabPanel, ApprovalModal } from './components';
 import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider, useToast } from './context/ToastContext';
 import { UpdateToastProvider } from './context/UpdateToastContext';
@@ -141,6 +141,7 @@ function AppContent() {
                     onActiveStatusChange={setActiveTabStatus}
                 />
             </GeminiErrorBoundary>
+            <ApprovalModal />
         </MainLayout>
     );
 }

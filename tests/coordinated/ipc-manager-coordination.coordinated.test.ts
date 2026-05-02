@@ -62,12 +62,14 @@ describe('IPC Manager Coordination', () => {
                 peekAndHide: true,
                 quickChat: true,
                 printToPdf: true,
+                sendSelection: true,
             }),
             getHotkeyAccelerators: vi.fn().mockReturnValue({
                 alwaysOnTop: 'Ctrl+Shift+T',
                 peekAndHide: 'Ctrl+Shift+B',
                 quickChat: 'Ctrl+Shift+X',
                 printToPdf: 'Ctrl+Shift+P',
+                sendSelection: 'CommandOrControl+Shift+G',
             }),
         };
 

@@ -78,10 +78,15 @@ const DEFAULT_SETTINGS: IndividualHotkeySettings = {
     quickChat: true,
     voiceChat: true,
     printToPdf: true,
+    sendSelection: true,
 };
 
 /**
  * Type guard to check if data is in the expected format.
+ *
+ * `sendSelection` is checked permissively to remain compatible with older
+ * preference files that predate the field; missing values are filled in by
+ * `normalizeSettings` below.
  */
 function isValidSettings(data: unknown): data is IndividualHotkeySettings {
     return (
@@ -100,8 +105,18 @@ function isValidSettings(data: unknown): data is IndividualHotkeySettings {
     );
 }
 
+function normalizeSettings(data: IndividualHotkeySettings): IndividualHotkeySettings {
+    return {
+        ...DEFAULT_SETTINGS,
+        ...data,
+        sendSelection: typeof data.sendSelection === 'boolean' ? data.sendSelection : DEFAULT_SETTINGS.sendSelection,
+    };
+}
+
 /**
  * Type guard to check if data is valid accelerators.
+ *
+ * `sendSelection` is treated permissively for forwards/backwards compatibility.
  */
 function isValidAccelerators(data: unknown): data is HotkeyAccelerators {
     return (
@@ -118,6 +133,17 @@ function isValidAccelerators(data: unknown): data is HotkeyAccelerators {
         typeof (data as HotkeyAccelerators).voiceChat === 'string' &&
         typeof (data as HotkeyAccelerators).printToPdf === 'string'
     );
+}
+
+function normalizeAccelerators(data: HotkeyAccelerators): HotkeyAccelerators {
+    return {
+        ...DEFAULT_ACCELERATORS,
+        ...data,
+        sendSelection:
+            typeof data.sendSelection === 'string' && data.sendSelection.length > 0
+                ? data.sendSelection
+                : DEFAULT_ACCELERATORS.sendSelection,
+    };
 }
 
 // ============================================================================
@@ -156,8 +182,9 @@ export function IndividualHotkeysProvider({ children }: IndividualHotkeysProvide
                 if (!isMounted) return;
 
                 if (isValidSettings(settingsResult)) {
-                    setSettingsState(settingsResult);
-                    logger.log('Individual hotkeys initialized:', settingsResult);
+                    const normalized = normalizeSettings(settingsResult);
+                    setSettingsState(normalized);
+                    logger.log('Individual hotkeys initialized:', normalized);
                 } else {
                     logger.log('Unexpected settings format:', settingsResult);
                 }
@@ -170,8 +197,9 @@ export function IndividualHotkeysProvider({ children }: IndividualHotkeysProvide
                     if (!isMounted) return;
 
                     if (isValidAccelerators(acceleratorsResult)) {
-                        setAcceleratorsState(acceleratorsResult);
-                        logger.log('Accelerators initialized:', acceleratorsResult);
+                        const normalizedAccel = normalizeAccelerators(acceleratorsResult);
+                        setAcceleratorsState(normalizedAccel);
+                        logger.log('Accelerators initialized:', normalizedAccel);
                     } else {
                         logger.log('Unexpected accelerators format:', acceleratorsResult);
                     }
@@ -192,8 +220,9 @@ export function IndividualHotkeysProvider({ children }: IndividualHotkeysProvide
                 if (!isMounted) return;
 
                 if (isValidSettings(data)) {
-                    setSettingsState(data);
-                    logger.log('Individual hotkeys updated from external source:', data);
+                    const normalized = normalizeSettings(data);
+                    setSettingsState(normalized);
+                    logger.log('Individual hotkeys updated from external source:', normalized);
                 }
             });
             cleanups.push(cleanup);
@@ -206,8 +235,9 @@ export function IndividualHotkeysProvider({ children }: IndividualHotkeysProvide
                 if (!isMounted) return;
 
                 if (isValidAccelerators(data)) {
-                    setAcceleratorsState(data);
-                    logger.log('Accelerators updated from external source:', data);
+                    const normalizedAccel = normalizeAccelerators(data);
+                    setAcceleratorsState(normalizedAccel);
+                    logger.log('Accelerators updated from external source:', normalizedAccel);
                 }
             });
             cleanups.push(cleanup);

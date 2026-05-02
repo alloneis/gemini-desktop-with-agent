@@ -211,12 +211,14 @@ describe('SettingsStore', () => {
                 peekAndHide: true,
                 quickChat: true,
                 printToPdf: true,
+                sendSelection: true,
             },
             hotkeyAccelerators: {
                 alwaysOnTop: 'CommandOrControl+Alt+P',
                 peekAndHide: 'CommandOrControl+Shift+Space',
                 quickChat: 'CommandOrControl+Shift+Alt+Space',
                 printToPdf: 'CommandOrControl+Shift+P',
+                sendSelection: 'CommandOrControl+Shift+G',
             },
         };
 
@@ -227,6 +229,7 @@ describe('SettingsStore', () => {
                     individualHotkeys: {
                         ...DEFAULT_HOTKEY_SETTINGS.individualHotkeys,
                         printToPdf: false,
+                        sendSelection: true,
                     },
                     hotkeyAccelerators: DEFAULT_HOTKEY_SETTINGS.hotkeyAccelerators,
                 };
@@ -252,6 +255,7 @@ describe('SettingsStore', () => {
                     individualHotkeys: {
                         ...DEFAULT_HOTKEY_SETTINGS.individualHotkeys,
                         printToPdf: true,
+                        sendSelection: true,
                     },
                     hotkeyAccelerators: DEFAULT_HOTKEY_SETTINGS.hotkeyAccelerators,
                 };

@@ -125,14 +125,17 @@ describe('HotkeyManager', () => {
 
         it('should initialize shortcut actions with correct IDs', () => {
             const shortcutActions = (hotkeyManager as unknown as { shortcutActions: { id: string }[] }).shortcutActions;
-            expect(shortcutActions).toHaveLength(5);
-            expect(shortcutActions.map((s) => s.id)).toEqual([
-                'peekAndHide',
-                'quickChat',
-                'voiceChat',
-                'alwaysOnTop',
-                'printToPdf',
-            ]);
+            expect(shortcutActions).toHaveLength(6);
+            expect(shortcutActions.map((s) => s.id)).toEqual(
+                expect.arrayContaining([
+                    'peekAndHide',
+                    'quickChat',
+                    'voiceChat',
+                    'alwaysOnTop',
+                    'printToPdf',
+                    'sendSelection',
+                ])
+            );
         });
 
         it('should accept initial settings (old style)', () => {
@@ -148,6 +151,7 @@ describe('HotkeyManager', () => {
                 quickChat: false,
                 voiceChat: true,
                 printToPdf: true,
+                sendSelection: true,
             });
         });
 
@@ -169,6 +173,7 @@ describe('HotkeyManager', () => {
                 quickChat: false,
                 voiceChat: true,
                 printToPdf: true,
+                sendSelection: true,
             });
             expect(customManager.getAccelerator('peekAndHide')).toBe('CommandOrControl+Shift+Space');
             // Others should have defaults
@@ -250,7 +255,10 @@ describe('HotkeyManager', () => {
 
         describe('GLOBAL_HOTKEY_IDS and APPLICATION_HOTKEY_IDS', () => {
             it('should have correct global hotkey IDs', () => {
-                expect(GLOBAL_HOTKEY_IDS).toEqual(['quickChat', 'peekAndHide', 'voiceChat']);
+                expect(GLOBAL_HOTKEY_IDS).toEqual(
+                    expect.arrayContaining(['quickChat', 'peekAndHide', 'voiceChat', 'sendSelection'])
+                );
+                expect(GLOBAL_HOTKEY_IDS).toHaveLength(4);
             });
 
             it('should have correct application hotkey IDs', () => {
@@ -276,6 +284,7 @@ describe('HotkeyManager', () => {
                 quickChat: true,
                 voiceChat: true,
                 printToPdf: true,
+                sendSelection: true,
             });
         });
     });
@@ -292,6 +301,7 @@ describe('HotkeyManager', () => {
                 quickChat: DEFAULT_ACCELERATORS.quickChat,
                 voiceChat: DEFAULT_ACCELERATORS.voiceChat,
                 printToPdf: DEFAULT_ACCELERATORS.printToPdf,
+                sendSelection: DEFAULT_ACCELERATORS.sendSelection,
             });
         });
     });
@@ -329,6 +339,7 @@ describe('HotkeyManager', () => {
                     enabled: true,
                     accelerator: DEFAULT_ACCELERATORS.printToPdf,
                 },
+                sendSelection: { enabled: true, accelerator: 'CommandOrControl+Shift+G' },
             });
         });
 
@@ -404,6 +415,7 @@ describe('HotkeyManager', () => {
                 quickChat: 'CommandOrControl+Shift+Q',
                 voiceChat: DEFAULT_ACCELERATORS.voiceChat,
                 printToPdf: DEFAULT_ACCELERATORS.printToPdf,
+                sendSelection: DEFAULT_ACCELERATORS.sendSelection,
             });
 
             expect(hotkeyManager.getAccelerators()).toEqual({
@@ -412,6 +424,7 @@ describe('HotkeyManager', () => {
                 quickChat: 'CommandOrControl+Shift+Q',
                 voiceChat: DEFAULT_ACCELERATORS.voiceChat,
                 printToPdf: DEFAULT_ACCELERATORS.printToPdf,
+                sendSelection: DEFAULT_ACCELERATORS.sendSelection,
             });
         });
     });
@@ -487,6 +500,7 @@ describe('HotkeyManager', () => {
                 quickChat: false,
                 voiceChat: true,
                 printToPdf: true,
+                sendSelection: true,
             });
 
             expect(hotkeyManager.getIndividualSettings()).toEqual({
@@ -495,6 +509,7 @@ describe('HotkeyManager', () => {
                 quickChat: false,
                 voiceChat: true,
                 printToPdf: true,
+                sendSelection: true,
             });
         });
     });
@@ -508,10 +523,10 @@ describe('HotkeyManager', () => {
             mockGlobalShortcut.register.mockReturnValue(true);
         });
 
-        it('should register only global shortcuts (quickChat, peekAndHide, voiceChat)', () => {
+        it('should register only global shortcuts (quickChat, peekAndHide, voiceChat, sendSelection)', () => {
             hotkeyManager.registerShortcuts();
 
-            expect(mockGlobalShortcut.register).toHaveBeenCalledTimes(3);
+            expect(mockGlobalShortcut.register).toHaveBeenCalledTimes(4);
             expect(mockGlobalShortcut.register).toHaveBeenCalledWith(
                 DEFAULT_ACCELERATORS.peekAndHide,
                 expect.any(Function)
@@ -522,6 +537,10 @@ describe('HotkeyManager', () => {
             );
             expect(mockGlobalShortcut.register).toHaveBeenCalledWith(
                 DEFAULT_ACCELERATORS.voiceChat,
+                expect.any(Function)
+            );
+            expect(mockGlobalShortcut.register).toHaveBeenCalledWith(
+                DEFAULT_ACCELERATORS.sendSelection,
                 expect.any(Function)
             );
             // Application hotkeys should NOT be registered via globalShortcut
@@ -538,6 +557,7 @@ describe('HotkeyManager', () => {
         it('should not register disabled global shortcuts', () => {
             hotkeyManager.setIndividualEnabled('quickChat', false);
             hotkeyManager.setIndividualEnabled('voiceChat', false);
+            hotkeyManager.setIndividualEnabled('sendSelection', false);
             mockGlobalShortcut.register.mockClear();
 
             hotkeyManager.registerShortcuts();
@@ -549,6 +569,10 @@ describe('HotkeyManager', () => {
             );
             expect(mockGlobalShortcut.register).not.toHaveBeenCalledWith(
                 DEFAULT_ACCELERATORS.voiceChat,
+                expect.any(Function)
+            );
+            expect(mockGlobalShortcut.register).not.toHaveBeenCalledWith(
+                DEFAULT_ACCELERATORS.sendSelection,
                 expect.any(Function)
             );
         });
@@ -691,8 +715,10 @@ describe('HotkeyManager', () => {
         it('getGlobalHotkeyActions should return only global hotkeys', () => {
             const globalActions = hotkeyManager.getGlobalHotkeyActions();
 
-            expect(globalActions).toHaveLength(3);
-            expect(globalActions.map((a) => a.id)).toEqual(['peekAndHide', 'quickChat', 'voiceChat']);
+            expect(globalActions).toHaveLength(4);
+            expect(globalActions.map((a) => a.id)).toEqual(
+                expect.arrayContaining(['peekAndHide', 'quickChat', 'voiceChat', 'sendSelection'])
+            );
         });
 
         it('getApplicationHotkeyActions should return only application hotkeys', () => {
@@ -722,6 +748,7 @@ describe('HotkeyManager', () => {
             hotkeyManager.setIndividualEnabled('quickChat', false);
             hotkeyManager.setIndividualEnabled('voiceChat', false);
             hotkeyManager.setIndividualEnabled('printToPdf', false);
+            hotkeyManager.setIndividualEnabled('sendSelection', false);
 
             expect(hotkeyManager.isEnabled()).toBe(false);
         });
@@ -736,6 +763,7 @@ describe('HotkeyManager', () => {
                 quickChat: false,
                 voiceChat: false,
                 printToPdf: false,
+                sendSelection: false,
             });
         });
 
@@ -754,6 +782,7 @@ describe('HotkeyManager', () => {
                 quickChat: true,
                 voiceChat: true,
                 printToPdf: true,
+                sendSelection: true,
             });
         });
     });
@@ -1118,8 +1147,10 @@ describe('HotkeyManager', () => {
                 });
 
                 const [shortcuts] = mockDbusFallback.registerViaDBus.mock.calls[0];
-                expect(shortcuts).toHaveLength(2);
-                expect(shortcuts.map((shortcut) => shortcut.id)).toEqual(['peekAndHide', 'voiceChat']);
+                expect(shortcuts).toHaveLength(3);
+                expect(shortcuts.map((shortcut) => shortcut.id)).toEqual(
+                    expect.arrayContaining(['peekAndHide', 'voiceChat', 'sendSelection'])
+                );
             });
 
             it('should set portalMethod to dbus-direct on successful D-Bus direct registration', async () => {
@@ -1153,12 +1184,13 @@ describe('HotkeyManager', () => {
                     { hotkeyId: 'peekAndHide', success: true },
                     { hotkeyId: 'quickChat', success: true },
                     { hotkeyId: 'voiceChat', success: true },
+                    { hotkeyId: 'sendSelection', success: true },
                 ]);
 
                 hotkeyManager.registerShortcuts();
 
                 await vi.waitFor(() => {
-                    expect(hotkeyManager.getPlatformHotkeyStatus().registrationResults).toHaveLength(3);
+                    expect(hotkeyManager.getPlatformHotkeyStatus().registrationResults).toHaveLength(4);
                 });
                 expect(hotkeyManager.getPlatformHotkeyStatus().waylandStatus.portalMethod).toBe('dbus-direct');
 
@@ -1167,6 +1199,7 @@ describe('HotkeyManager', () => {
                 hotkeyManager.setIndividualEnabled('quickChat', false);
                 hotkeyManager.setIndividualEnabled('peekAndHide', false);
                 hotkeyManager.setIndividualEnabled('voiceChat', false);
+                hotkeyManager.setIndividualEnabled('sendSelection', false);
                 createWaylandKdeStatus();
 
                 hotkeyManager.registerShortcuts();
@@ -1342,6 +1375,7 @@ describe('HotkeyManager', () => {
                     { hotkeyId: 'quickChat', success: true },
                     { hotkeyId: 'peekAndHide', success: true },
                     { hotkeyId: 'voiceChat', success: true },
+                    { hotkeyId: 'sendSelection', success: true },
                 ]);
 
                 await vi.waitFor(() => {
@@ -1349,8 +1383,10 @@ describe('HotkeyManager', () => {
                 });
 
                 const secondCallShortcuts = mockDbusFallback.registerViaDBus.mock.calls[1][0];
-                expect(secondCallShortcuts).toHaveLength(2);
-                expect(secondCallShortcuts.map((shortcut) => shortcut.id)).toEqual(['quickChat', 'voiceChat']);
+                expect(secondCallShortcuts).toHaveLength(3);
+                expect(secondCallShortcuts.map((shortcut) => shortcut.id)).toEqual(
+                    expect.arrayContaining(['quickChat', 'voiceChat', 'sendSelection'])
+                );
 
                 // State is consistent
                 expect(hotkeyManager.getIndividualSettings().peekAndHide).toBe(false);
